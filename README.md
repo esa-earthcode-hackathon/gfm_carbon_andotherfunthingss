@@ -1,8 +1,6 @@
 # EarthCODE Hackathon Project Template
 
-Template for starting ESA EarthCODE Hackathon project repositories. 
-
-This repo is an example of how teams can structure their project repositories and format their project README.md file, but feel free to adapt as suits your needs.
+We are going to work with geospatial foundation models, carbon and other fun things. This readme is going to be updated along the way, pinky promise <3
 
 ## Using this template
 
