@@ -1,0 +1,48 @@
+# Environment for the TerraMind + GPP pipeline (EarthCODE Hackathon 2026)
+#
+# Create:   mamba env create -f environment.yml      (or conda)
+# Kernel:   conda activate terramind-gpp
+#           python -m ipykernel install --user --name terramind-gpp --display-name "TerraMind GPP"
+#
+# GPU nodes: install the CUDA build of torch first, matching the node's driver, e.g.
+#           pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+# then install the rest. CPU-only nodes can use the default below.
+
+name: terramind-gpp
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  # geospatial stack from conda-forge (compiled GDAL/PROJ, avoids pip build issues)
+  - gdal
+  - rasterio
+  - pyproj
+  - geopandas
+  - rioxarray
+  - xarray
+  - dask
+  - zarr
+  - netcdf4
+  - pdal
+  - python-pdal
+  - laspy
+  # data access
+  - pystac-client
+  - odc-stac
+  - xcube
+  # ML / analysis
+  - scikit-learn
+  - pandas
+  - matplotlib
+  # notebooks
+  - ipykernel
+  - ipywidgets
+  - pip:
+      - torch
+      - torchvision
+      - terratorch==1.2.14
+      - huggingface_hub
+      - onnx
+      - onnxruntime
+      - openeo
