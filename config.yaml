@@ -1,0 +1,65 @@
+# Pipeline configuration. Every setting lives here; nothing is hard-coded in pipeline/.
+run_name: gpp_terramind
+seed: 42
+# Synthetic data per step, so real pieces can be switched on one at a time.
+# `mock: true` / `mock: false` also works and applies to every step.
+mock:
+  ground_data: true        # flux GPP + met (until the ground-data table exists)
+  sentinel: true           # S2 / S1 chips
+  embed: true              # TerraMind embeddings
+  lidar: true              # canopy height model
+  finetune: true           # fine-tuned encoder checkpoint
+
+paths:
+  output_dir: outputs      # each run writes to outputs/<run_name>_<timestamp>/
+  flux_data: null          # e.g. ~/bucket/<team>/flux_samples.parquet   (ground-data owner)
+  chm: null                # e.g. ~/bucket/<team>/chm_10m.tif           (LiDAR owner)
+  finetuned_checkpoint: null  # e.g. ~/bucket/<team>/terramind_chm.ckpt (fine-tuning owner)
+
+# Temporal window and matching between Sentinel-2 dates and flux data
+time:
+  start: "2018-01-01"
+  end: "2024-12-31"
+  gpp_window_days: 8       # flux GPP / met averaged over +-window/2 around each S2 date
+
+sentinel:
+  provider: earth_search   # earth_search (AWS, no login) | cdse (ESA Copernicus Data Space; needs S3 keys in ~/.env)
+  max_cloud: 10            # % scene cloud cover
+  crs: null                # null = local UTM zone per site
+  chip_size: 224           # px at 10 m -> 2.24 km
+  # Band order is fixed by TerraMind (S2L2A, 12 bands); asset names per provider are in sentinel.py
+
+sentinel1:                 # used when S1GRD or S1RTC is listed in terramind.modalities
+  openeo_url: openeo.dataspace.copernicus.eu   # CDSE openEO (EarthCODE platform)
+  max_days_from_s2: 6      # S1 median of acquisitions within +-6 days of the S2 date
+  elevation_model: COPERNICUS_30   # SRTM (openEO default) has no coverage above 60°N
+  # S1GRD -> sigma0-ellipsoid, S1RTC -> gamma0-terrain (set automatically from the modality)
+  # Login: openEO OIDC on CDSE (browser link once, then a stored refresh token)
+
+terramind:
+  model: terramind_v1_tiny
+  modalities: [S2L2A]      # add S1GRD (or S1RTC) to feed Sentinel-1 as well: [S2L2A, S1GRD]
+  pool: center2x2          # center2x2 (~320 m) | center4x4 (~640 m) | mean  (tokens used as the tower vector)
+  batch_size: 8
+
+predictors:
+  met: [SW_IN, TA, VPD]    # column names in the flux table
+  s2_indices: [NDVI, EVI, NDWI, NDRE]
+  s1_backscatter: true     # baseline also gets VV, VH, VH-VV (dB) when S1 is loaded
+  doy: true                # add sin/cos day of year
+
+arms:                      # which experiments to run
+  baseline_rf: true        # S2 indices + met
+  terramind_frozen: true   # embeddings (frozen) + met
+  terramind_finetuned: true  # embeddings (fine-tuned on CHM) + met; skipped if no checkpoint
+  reference_column: null   # e.g. GPP_FLUXCOM: external product scored against tower GPP
+
+model:
+  regressor: random_forest   # random_forest | cnn (cnn = slot for the team's CNN)
+  pca_components: 16         # embeddings reduced inside each CV fold
+  rf:
+    n_estimators: 500
+    min_samples_leaf: 3
+    n_jobs: -1
+
+target: GPP                # column name of the flux GPP target
