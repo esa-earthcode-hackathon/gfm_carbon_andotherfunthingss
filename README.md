@@ -22,6 +22,27 @@ preserve relative paths, but the dataset does not need to be added to git/GitHub
 
 You can start with a simple structure and as you progress you can refine it to contain more components. [Here](https://cookiecutter-data-science.drivendata.org/#directory-structure) is an example of a more elaborate structure for a data science project.
 
+## Setup (EarthCODE JupyterHub)
+
+Creates the `terramind-gpp` environment (Python 3.12, TerraTorch, xcube, odc-stac, PDAL) and registers it as a Jupyter kernel.
+
+```bash
+source /opt/conda/etc/profile.d/conda.sh
+mamba env create -f environment.yml
+conda activate terramind-gpp
+
+# The hub sets PROJ_LIB globally to an old system PROJ, which breaks pyproj/terratorch.
+# Point the environment and the kernel to the env's own PROJ database:
+conda env config vars set PROJ_DATA=$CONDA_PREFIX/share/proj PROJ_LIB=$CONDA_PREFIX/share/proj
+conda deactivate && conda activate terramind-gpp
+python -m ipykernel install --user --name terramind-gpp --display-name "TerraMind GPP" \
+  --env PROJ_DATA $CONDA_PREFIX/share/proj --env PROJ_LIB $CONDA_PREFIX/share/proj
+
+# Verify (downloads TerraMind tiny on first run)
+python scripts/check_terramind_env.py --model
+```
+
+Then reload JupyterLab and select the **TerraMind GPP** kernel.
 ## Project Name
 
 ## One-line Description
