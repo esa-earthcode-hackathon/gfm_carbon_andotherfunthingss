@@ -5,21 +5,6 @@
 Do frozen or fine-tuned TerraMind embeddings of Sentinel-1 and Sentinel-2 improve daily GPP prediction
 at forest sites that a model has not seen?
 
-## Collaborators
-
-| Name | Role |
-|---|---|
-| Kripan K C | Data pipeline, S2–S1 pairing, experiments, reproducible workflow |
-| RM | Flux data, LiDAR forest structure (BA×H) |
-| ZK | TerraMind |
-| AB | |
-| Ritwika M. | |
-
-## Planning
-
-* Initial idea: use geospatial foundation model embeddings to transfer GPP estimates from flux towers to unmonitored forest
-* Final presentation: add link
-
 ## Background
 
 Eddy-covariance towers measure gross primary productivity (GPP) at single points. Upscaling to unmonitored
