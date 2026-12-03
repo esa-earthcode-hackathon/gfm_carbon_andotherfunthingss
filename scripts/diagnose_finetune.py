@@ -1,10 +1,10 @@
 #!/usr/bin/env python
-"""Why did fine-tuning on BA x height not improve GPP? Three checks, frozen vs fine-tuned.
+"""Does fine-tuning on biomass change what the embeddings encode? Three checks, frozen vs fine-tuned.
 
 1. Site identity : how much of the embedding variation is between sites vs over time within a site
                    (ratio > 1 = embeddings mostly say "which site", not "what changed")
 2. Bias per site : per held-out site, RMSE and bias of the best embedding model, frozen vs fine-tuned
-3. Alignment     : BA x height target (14 x 14 cells) next to the S2 RGB chip, to confirm both line up
+3. Alignment     : biomass target (14 x 14 cells) next to the S2 RGB chip, to confirm both line up
 
 Usage:
   python scripts/diagnose_finetune.py --frozen-run outputs/experiments_20261203_143041 \
@@ -97,7 +97,7 @@ def main():
         clear = np.isin(arr[:, -1], SCL_CLEAR).mean(axis=(1, 2))
         k = int(clear.argmax())
         rgb = np.clip(np.nan_to_num(arr[k, [3, 2, 1]]).transpose(1, 2, 0) / 1500, 0, 1)
-        y = target_grid(Path(os.path.expanduser(args.chm)) / f"{s}_BAxHeight.tif", g)
+        y = target_grid(Path(os.path.expanduser(args.chm)) / C.get("finetune.target.pattern").format(site=s), g)
         axes[0, j].imshow(rgb); axes[0, j].set_title(f"{s} S2 RGB {days[k].date()}", fontsize=9)
         im = axes[1, j].imshow(y, cmap="viridis"); axes[1, j].set_title("BA×height, 160 m cells", fontsize=9)
         fig.colorbar(im, ax=axes[1, j], fraction=0.046)

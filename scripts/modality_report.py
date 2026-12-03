@@ -4,7 +4,7 @@
 All arms are XGBoost with the same weather predictors (SW_IN, SW_IN_POT, TA, VPD, day of year):
   No embedding                        weather only (model xgb_met)
   Sentinel-2 / Sentinel-1 / both      weather + frozen TerraMind embedding, 640 m (model xgb_met_raw_c4)
-  Fine-tuned (optional)               weather + embedding from TerraMind fine-tuned on BAxHeight
+  Fine-tuned (optional)               weather + embedding from TerraMind fine-tuned on biomass
 
 Metric: NRMSE = RMSE / mean observed GPP of the held-out site (pooled: of all test days), in %.
 Arms can take several run folders (one per seed); values are the mean over runs.
@@ -227,8 +227,8 @@ def main():
         A.round(3).to_csv(out / "finetune_per_site.csv", index=False)
         E.round(2).to_csv(out / "finetune_daily_errors.csv", index=False)
         note = ("Embeddings from Sentinel-2 + Sentinel-1. Fine-tuned on above-ground biomass (Mg/ha, mean per 160 m cell): "
-                "last 2 of 12 encoder blocks + final norm, 15 epochs; the fine-tuning saw all four sites' "
-                "structure maps.")
+                "last 2 of 12 encoder blocks + final norm, 15 epochs; the fine-tuning saw the biomass maps "
+                "of all four sites.")
         if args.ft_light:
             note += " Light fine-tune: last block only, 5 epochs, SE-Nor excluded."
         md += tables_md(A, F, f"Frozen vs fine-tuned TerraMind, {scale} GPP, {cv_name}, XGB {win}",

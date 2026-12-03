@@ -1,10 +1,11 @@
 #!/usr/bin/env python
-"""Fine-tune TerraMind (S2 + S1) on forest structure (BA x height) and re-embed the archive.
+"""Fine-tune TerraMind (S2 + S1) on above-ground biomass and re-embed the archive.
 
 Inputs  : the S2/S1 chips already downloaded by embed_pairs.py (<archive>/<site>/raw/*.nc),
           one sample per embedded date (the dates in <archive>/<site>/<year>.npz)
-Target  : BA x height raster per site (EPSG:4326) -> reprojected to the chip grid (UTM, 10 m)
+Target  : biomass raster per site (Mg/ha, any CRS) -> reprojected to the chip grid (UTM, 10 m)
           -> mean per 160 m embedding cell (14 x 14) -> log1p -> standardised
+          Raster folder and name pattern: paths.structure and finetune.target in config.yaml
 Model   : TerraMind encoder (S2L2A + S1GRD) + 1x1-conv head on the 14 x 14 token grid.
           Only the last --unfreeze transformer blocks (+ final norm) and the head are trained.
 Output  : <out>/encoder_finetuned.pt          fine-tuned encoder weights
@@ -14,8 +15,8 @@ Output  : <out>/encoder_finetuned.pt          fine-tuned encoder weights
 Usage:
   python scripts/finetune_terramind.py
   python scripts/finetune_terramind.py --exclude-site SE-Svb --out data/embeddings/emb_archive_pairs_ft_noSvb
-  python scripts/finetune_terramind.py --target-dir data/AGB --target-pattern "{site}_500x500.tif" \
-      --out data/embeddings/emb_archive_pairs_ft_agb                # biomass (Mg/ha) instead of BA x height
+  python scripts/finetune_terramind.py --target-dir other/folder --target-pattern "{site}_other.tif" \
+      --out data/embeddings/emb_archive_pairs_ft_other              # another per-hectare target raster
 """
 from __future__ import annotations
 
@@ -117,7 +118,7 @@ def main():
     ap.add_argument("--archive", default=C.path("embeddings") / "emb_archive_pairs")
     ap.add_argument("--chm", "--target-dir", dest="chm", default=C.path("structure"),
                     help="folder with one target raster per site")
-    ap.add_argument("--target-pattern", default=C.get("finetune.target.pattern", "{site}_BAxHeight.tif"),
+    ap.add_argument("--target-pattern", default=C.get("finetune.target.pattern"),
                     help="raster file name, {site} is replaced by the site name")
     ap.add_argument("--target-agg", choices=["mean", "total"], default=C.get("finetune.target.agg", "mean"),
                     help="per 160 m token: mean of the raster, or mean x 2.56 ha (per-hectare rasters only)")

@@ -5,7 +5,7 @@
 # Command-line options of the individual scripts still override these values.
 
 # Flux towers: name -> [latitude, longitude] (WGS84).
-# Names must match the "site" column of the flux table and the structure raster names (<site>_BAxHeight.tif).
+# Names must match the "site" column of the flux table and the biomass raster names (finetune.target.pattern).
 sites:
   SE-Htm: [56.09763, 13.41897]
   SE-Nor: [60.08650, 17.47950]
@@ -21,7 +21,7 @@ study:
 # Inputs and outputs (see data/README.md).
 paths:
   flux: data/flux/se_forest_hourly.csv     # hourly GPP + weather, one row per site and hour
-  structure: data/structure                # <site>_BAxHeight.tif, used for fine-tuning
+  structure: data/AGB                      # above-ground biomass rasters (Mg/ha), one per site, for fine-tuning
   pairs: data/pairs/s2_s1_pairs.csv        # S2 dates with a nearby S1 acquisition (written by step "pairs")
   embeddings: data/embeddings              # embedding archives (written by steps "embed", "modality", "finetune")
   runs: outputs/runs                       # experiment results
@@ -40,10 +40,10 @@ imagery:
 model:
   terramind: terramind_v1_tiny
 
-# Fine-tuning TerraMind on a LiDAR target.
+# Fine-tuning TerraMind on LiDAR above-ground biomass.
 finetune:
-  target:                     # raster the encoder learns to predict, one per site (in paths.structure)
-    pattern: "{site}_BAxHeight.tif"   # file name; {site} = site name. For biomass: data/AGB with "{site}_500x500.tif"
+  target:                     # biomass raster the encoder learns to predict, one per site
+    pattern: "{site}_500x500.tif"     # file name in paths.structure; {site} = site name
     agg: mean                 # per 160 m cell: mean, or total (= mean x 2.56 ha, per-hectare rasters only)
   unfreeze: 2                 # last transformer blocks to train (+ final norm)
   epochs: 15

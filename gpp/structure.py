@@ -1,4 +1,4 @@
-"""Fine-tuning target (forest structure or biomass) on the TerraMind token grid."""
+"""Fine-tuning target (above-ground biomass) on the TerraMind token grid."""
 import numpy as np
 
 from .chips import grid_coords
@@ -9,7 +9,7 @@ CELL_HA = (TOKEN_PX * RES) ** 2 / 1e4      # area of one 160 m token in ha (2.56
 
 
 def target_grid(tif, g, agg="mean"):
-    """Raster of a per-area quantity (e.g. BA x height, or biomass in Mg/ha) -> chip grid (UTM, 10 m,
+    """Raster of a per-area quantity (e.g. biomass in Mg/ha) -> chip grid (UTM, 10 m,
     area-weighted average) -> one value per 160 m token: (14, 14). A token is NaN if any pixel is missing.
 
     agg="mean"  : mean per token, same units as the raster (density stays density)

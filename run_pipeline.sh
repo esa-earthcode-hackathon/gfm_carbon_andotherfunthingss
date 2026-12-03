@@ -30,7 +30,8 @@ has_npz() { compgen -G "$1/*/*.npz" > /dev/null; }
 
 check_inputs() {
     [[ -f "$FLUX" ]] || { echo "missing flux table: $FLUX (see data/README.md)"; return 1; }
-    compgen -G "$CHM/*_BAxHeight.tif" > /dev/null || echo "note: no structure rasters in $CHM; the finetune step will fail"
+    local pattern; pattern="$(cfg finetune.target.pattern)"
+    compgen -G "$CHM/${pattern//\{site\}/*}" > /dev/null || echo "note: no biomass rasters ($pattern) in $CHM; the finetune step will fail"
     return 0
 }
 
@@ -58,7 +59,7 @@ step_modality() {
 }
 
 step_finetune() {
-    log "4. Fine-tune TerraMind on BAxHeight and re-embed -> $EMB/emb_archive_pairs_ft"
+    log "4. Fine-tune TerraMind on biomass and re-embed -> $EMB/emb_archive_pairs_ft"
     if has_npz "$EMB/emb_archive_pairs_ft"; then echo "exists, skipped"; return; fi
     python scripts/finetune_terramind.py --archive "$EMB/emb_archive_pairs" --chm "$CHM" \
         --out "$EMB/emb_archive_pairs_ft"
