@@ -174,6 +174,9 @@ def main():
     ap.add_argument("--s2s1", nargs="+", required=True, help="run folder(s) with S2+S1 embeddings")
     ap.add_argument("--ft-frozen", nargs="+", help="frozen S2+S1 run(s) with the same seed(s) as the fine-tuned runs")
     ap.add_argument("--ft", nargs="+", help="run folder(s) with embeddings from the fine-tuned encoder")
+    ap.add_argument("--ft-label", default="Fine-tuned TerraMind embeddings (S2+S1)")
+    ap.add_argument("--ft2", nargs="+", help="run folder(s) of a second fine-tuned encoder")
+    ap.add_argument("--ft2-label", default="Fine-tuned TerraMind embeddings, second target")
     ap.add_argument("--ft-light", nargs="+", help="run folder(s) from the light fine-tune (SE-Nor excluded)")
     ap.add_argument("--setting", default=C.report_setting())
     ap.add_argument("--whisker", choices=["days", "seeds"], default="days")
@@ -211,16 +214,19 @@ def main():
     # --- 2. frozen vs fine-tuned (S2+S1 encoder)
     if args.ft:
         frozen = args.ft_frozen or args.s2s1
-        F = ["No embedding", "TerraMind embeddings (S2+S1)", "Fine-tuned TerraMind embeddings (S2+S1)"]
+        F = ["No embedding", "TerraMind embeddings (S2+S1)", args.ft_label]
         arms = {F[0]: [(d, BASE) for d in frozen], F[1]: [(d, MODEL) for d in frozen],
                 F[2]: [(d, MODEL) for d in args.ft]}
+        if args.ft2:
+            F.append(args.ft2_label)
+            arms[F[-1]] = [(d, MODEL) for d in args.ft2]
         if args.ft_light:
             F.append("Fine-tuned TerraMind (1 block, light)")
-            arms[F[3]] = [(d, MODEL) for d in args.ft_light]
+            arms[F[-1]] = [(d, MODEL) for d in args.ft_light]
         A, E = compare(arms, args.setting)
         A.round(3).to_csv(out / "finetune_per_site.csv", index=False)
         E.round(2).to_csv(out / "finetune_daily_errors.csv", index=False)
-        note = ("Embeddings from Sentinel-2 + Sentinel-1. Fine-tuned on BAxHeight (basal area x height): "
+        note = ("Embeddings from Sentinel-2 + Sentinel-1. Fine-tuned on above-ground biomass (Mg/ha, mean per 160 m cell): "
                 "last 2 of 12 encoder blocks + final norm, 15 epochs; the fine-tuning saw all four sites' "
                 "structure maps.")
         if args.ft_light:

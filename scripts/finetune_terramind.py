@@ -14,6 +14,8 @@ Output  : <out>/encoder_finetuned.pt          fine-tuned encoder weights
 Usage:
   python scripts/finetune_terramind.py
   python scripts/finetune_terramind.py --exclude-site SE-Svb --out data/embeddings/emb_archive_pairs_ft_noSvb
+  python scripts/finetune_terramind.py --target-dir data/AGB --target-pattern "{site}_500x500.tif" \
+      --out data/embeddings/emb_archive_pairs_ft_agb                # biomass (Mg/ha) instead of BA x height
 """
 from __future__ import annotations
 
@@ -38,13 +40,13 @@ from gpp.utils import log  # noqa: E402
 
 # ============================================================================ data
 
-def load_samples(archive, chm_dir, sites, min_clear, s1_days):
+def load_samples(archive, target_dir, target_pattern, target_agg, sites, min_clear, s1_days):
     """S2 (12,224,224), S1 dB (2,224,224) and target (14,14) for every embedded date."""
     S2, S1, Y, meta = [], [], [], []
     for site in sites:
         g = chip_grid(*SITES[site])
-        tif = Path(chm_dir) / f"{site}_BAxHeight.tif"
-        y = target_grid(tif, g)
+        tif = Path(target_dir) / target_pattern.format(site=site)
+        y = target_grid(tif, g, target_agg)
         log(f"{site}: target cells valid {np.isfinite(y).mean():.0%}, "
             f"mean {np.nanmean(y):.0f}, max {np.nanmax(y):.0f}")
         for npz in sorted((Path(archive) / site).glob("[0-9]" * 4 + ".npz")):
@@ -113,7 +115,12 @@ def augment(s2, s1, y, rng):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--archive", default=C.path("embeddings") / "emb_archive_pairs")
-    ap.add_argument("--chm", default=C.path("structure"))
+    ap.add_argument("--chm", "--target-dir", dest="chm", default=C.path("structure"),
+                    help="folder with one target raster per site")
+    ap.add_argument("--target-pattern", default=C.get("finetune.target.pattern", "{site}_BAxHeight.tif"),
+                    help="raster file name, {site} is replaced by the site name")
+    ap.add_argument("--target-agg", choices=["mean", "total"], default=C.get("finetune.target.agg", "mean"),
+                    help="per 160 m token: mean of the raster, or mean x 2.56 ha (per-hectare rasters only)")
     ap.add_argument("--out", default=C.path("embeddings") / "emb_archive_pairs_ft")
     ap.add_argument("--model", default=C.get("model.terramind"))
     ap.add_argument("--exclude-site", default=None, help="leave this site out of fine-tuning (strict LOSO)")
@@ -137,7 +144,8 @@ def main():
 
     # ---- data
     sites = [s for s in SITES if (archive / s).exists()]
-    s2, s1, y, meta = load_samples(archive, os.path.expanduser(args.chm), sites, args.min_clear, args.s1_days)
+    s2, s1, y, meta = load_samples(archive, os.path.expanduser(args.chm), args.target_pattern, args.target_agg,
+                                   sites, args.min_clear, args.s1_days)
     s2n, s1n = standardise(s2, "S2L2A"), standardise(s1, "S1GRD")
     train_mask = (meta.site != args.exclude_site).values
     yt = np.log1p(np.clip(y, 0, None))                                      # skewed -> log
@@ -208,7 +216,7 @@ def main():
     torch.save({"encoder": best_state[0], "head": best_state[1], "model": args.model,
                 "modalities": list(TM_STATS), "y_log_mu": float(y_mu), "y_log_sd": float(y_sd),
                 "args": vars(args)}, out / "encoder_finetuned.pt")
-    log(f"best: val MSE {v_mse:.3f}, val R² {v_r2:.2f} (structure per 160 m cell) -> {out / 'encoder_finetuned.pt'}")
+    log(f"best: val MSE {v_mse:.3f}, val R² {v_r2:.2f} (target per 160 m cell) -> {out / 'encoder_finetuned.pt'}")
 
     # ---- plots
     import matplotlib
@@ -216,11 +224,11 @@ def main():
     import matplotlib.pyplot as plt
     h = np.array(hist)
     plt.figure(figsize=(5, 3.2)); plt.plot(h[:, 0], h[:, 1], label="train"); plt.plot(h[:, 0], h[:, 2], label="val")
-    plt.xlabel("epoch"); plt.ylabel("MSE (standardised log BA×H)"); plt.legend(); plt.tight_layout()
+    plt.xlabel("epoch"); plt.ylabel("MSE (standardised log target)"); plt.legend(); plt.tight_layout()
     plt.savefig(out / "loss.png", dpi=120); plt.close()
     plt.figure(figsize=(4, 4)); plt.scatter(T, P, s=4, alpha=0.4)
     lim = [min(T.min(), P.min()), max(T.max(), P.max())]; plt.plot(lim, lim, "k--", lw=1)
-    plt.xlabel("observed (std. log BA×H)"); plt.ylabel("predicted"); plt.title(f"val cells, R² {v_r2:.2f}")
+    plt.xlabel("observed (std. log target)"); plt.ylabel("predicted"); plt.title(f"val cells, R² {v_r2:.2f}")
     plt.tight_layout(); plt.savefig(out / "structure_scatter.png", dpi=120); plt.close()
 
     # ---- re-embed every sample with the fine-tuned encoder, same archive format
@@ -239,7 +247,8 @@ def main():
     (out / "finetune_report.json").write_text(json.dumps(
         {"samples": len(meta), "fit": len(fit), "val": len(val), "excluded_site": args.exclude_site,
          "val_mse_before": mse0, "val_mse": v_mse, "val_r2": v_r2, "epochs": args.epochs,
-         "unfreeze": args.unfreeze}, indent=2))
+         "unfreeze": args.unfreeze, "target_dir": str(args.chm), "target_pattern": args.target_pattern,
+         "target_agg": args.target_agg}, indent=2))
     log(f"re-embedded {len(meta)} dates -> {out}/<site>/<year>.npz")
 
 
