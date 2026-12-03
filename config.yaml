@@ -40,8 +40,11 @@ imagery:
 model:
   terramind: terramind_v1_tiny
 
-# Fine-tuning TerraMind on the structure target.
+# Fine-tuning TerraMind on a LiDAR target.
 finetune:
+  target:                     # raster the encoder learns to predict, one per site (in paths.structure)
+    pattern: "{site}_BAxHeight.tif"   # file name; {site} = site name. For biomass: data/AGB with "{site}_500x500.tif"
+    agg: mean                 # per 160 m cell: mean, or total (= mean x 2.56 ha, per-hectare rasters only)
   unfreeze: 2                 # last transformer blocks to train (+ final norm)
   epochs: 15
   batch: 4

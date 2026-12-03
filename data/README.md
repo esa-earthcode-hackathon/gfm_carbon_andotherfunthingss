@@ -7,6 +7,7 @@ ignored because of size or licence.
 |---|---|---|---|
 | `flux/` | `se_forest_hourly.csv`: hourly GPP and weather at the four towers | CSV, one row per site and hour | `experiments` |
 | `structure/` | `SE-Htm_BAxHeight.tif`, `SE-Nor_…`, `SE-Ros_…`, `SE-Svb_…`: basal area × height | GeoTIFF, any CRS, float, covering at least 2.24 km around the tower | `finetune` |
+| `AGB/` | `SE-Htm_500x500.tif`, …: above-ground biomass in Mg/ha (optional second fine-tuning target) | GeoTIFF, any CRS, float, per-hectare values | `finetune --target-dir data/AGB` |
 | `lidar/` | raw airborne LiDAR point clouds, if you keep them here | LAS/LAZ | not used by the pipeline |
 | `pairs/` | `s2_s1_pairs.csv`: S2 dates with an S1 acquisition within ± 3 days | CSV (in git) | `embed` |
 | `embeddings/` | written by the pipeline (`emb_archive_*`) | NPZ + netCDF downloads | `experiments` |
