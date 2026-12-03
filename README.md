@@ -51,9 +51,9 @@ flowchart LR
     L --> ST --> FT
     CH --> FT --> EF
 
-    classDef s2 fill:#e8f1fc,stroke:#257de0
-    classDef s1 fill:#fdeee6,stroke:#f47230
-    classDef lidar fill:#efecfc,stroke:#6a4ce2
+    classDef s2 fill:#e8f1fc,stroke:#257de0,color:#191919
+    classDef s1 fill:#fdeee6,stroke:#f47230,color:#191919
+    classDef lidar fill:#efecfc,stroke:#6a4ce2,color:#191919
     classDef out fill:#191919,stroke:#191919,color:#ffffff
     class S2 s2
     class S1 s1
