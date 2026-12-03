@@ -174,7 +174,7 @@ def main():
     ap.add_argument("--s2s1", nargs="+", required=True, help="run folder(s) with S2+S1 embeddings")
     ap.add_argument("--ft-frozen", nargs="+", help="frozen S2+S1 run(s) with the same seed(s) as the fine-tuned runs")
     ap.add_argument("--ft", nargs="+", help="run folder(s) with embeddings from the fine-tuned encoder")
-    ap.add_argument("--ft-label", default="Fine-tuned TerraMind embeddings (S2+S1)")
+    ap.add_argument("--ft-label", default="Fine-tuned on biomass (S2+S1)")
     ap.add_argument("--ft2", nargs="+", help="run folder(s) of a second fine-tuned encoder")
     ap.add_argument("--ft2-label", default="Fine-tuned TerraMind embeddings, second target")
     ap.add_argument("--ft-light", nargs="+", help="run folder(s) from the light fine-tune (SE-Nor excluded)")
