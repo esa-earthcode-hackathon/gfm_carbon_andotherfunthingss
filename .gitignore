@@ -4,3 +4,12 @@ outputs/
 data/Flux/
 data/svartberget/
 __pycache__/
+
+outputs/
+data/Flux/
+data/svartberget/
+*.nc
+*.tif
+*.npz
+__pycache__/
+.env
