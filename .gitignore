@@ -3,3 +3,4 @@ outputs/
 .env
 data/Flux/
 data/svartberget/
+__pycache__/
