@@ -8,8 +8,8 @@ Output : OUT/<site>/<year>.npz  dates, emb (T,192,14,14) float16, clear, s1_n  (
          OUT/<site>/meta.json
 
 Usage:
-  python scripts/embed_modality.py --modalities S2L2A --out ~/data/emb_archive_s2only
-  python scripts/embed_modality.py --modalities S1GRD --out ~/data/emb_archive_s1only
+  python scripts/embed_modality.py --modalities S2L2A --out data/embeddings/emb_archive_s2only
+  python scripts/embed_modality.py --modalities S1GRD --out data/embeddings/emb_archive_s1only
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ from gpp.utils import log  # noqa: E402
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--src", default="~/data/emb_archive_pairs", help="archive with raw/ downloads and dates")
+    ap.add_argument("--src", default="data/embeddings/emb_archive_pairs", help="archive with raw/ downloads and dates")
     ap.add_argument("--out", required=True)
     ap.add_argument("--modalities", nargs="+", default=["S2L2A"], choices=list(TM_STATS))
     ap.add_argument("--model", default="terramind_v1_tiny")

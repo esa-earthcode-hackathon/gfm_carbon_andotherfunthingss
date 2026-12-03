@@ -51,11 +51,11 @@ def site_ratio(X, site):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--frozen", default="~/data/emb_archive_pairs")
-    ap.add_argument("--ft", default="~/data/emb_archive_pairs_ft")
+    ap.add_argument("--frozen", default="data/embeddings/emb_archive_pairs")
+    ap.add_argument("--ft", default="data/embeddings/emb_archive_pairs_ft")
     ap.add_argument("--frozen-run", required=True, help="outputs/experiments_... of the frozen run")
     ap.add_argument("--ft-run", required=True, help="outputs/experiments_... of the fine-tuned run")
-    ap.add_argument("--chm", default="~/bucket/gfm_carbon/CHM")
+    ap.add_argument("--chm", default="data/structure")
     args = ap.parse_args()
     pd.set_option("display.width", 160)
 

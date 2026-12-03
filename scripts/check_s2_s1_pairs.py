@@ -20,7 +20,7 @@ START, END = "2017-01-01", "2019-06-27"   # study period
 MONTHS = [5, 6, 7]                        # May, June, July
 S2_MAX_CLOUD = 30                         # % scene cloud cover (whole tile, not the chip)
 GAPS = [1, 3, 6, 12]                      # max days between S2 and S1 acquisition
-OUT_CSV = "s2_s1_pairs.csv"
+OUT_CSV = "data/pairs/s2_s1_pairs.csv"
 # =======================================================================
 
 import time

@@ -4,7 +4,7 @@ Predict daily gross primary productivity (GPP) at four ICOS forest sites in Swed
 (SE-Htm, SE-Nor, SE-Ros, SE-Svb) from weather and frozen or fine-tuned TerraMind embeddings
 of Sentinel-2 and Sentinel-1, evaluated leave-one-site-out.
 
-![Methodology](docs/methodology.png)
+The methodology diagram is in the [README](README.md#methodology).
 
 ## Run everything
 
@@ -18,14 +18,15 @@ bash run_pipeline.sh experiments report    # only the modelling part
 SEEDS="42 1 2" bash run_pipeline.sh experiments report
 ```
 
-Steps skip work whose output already exists. Inputs that are not in git:
+Steps skip work whose output already exists. Input locations (defaults, override as shell variables):
 
 | Variable | Default | Content |
 |---|---|---|
-| `FLUX` | `~/bucket/gfm_carbon/flux/se_forest_hourly.csv` | hourly ICOS GPP and weather |
-| `CHM`  | `~/bucket/gfm_carbon/CHM` | `SE-*_BAxHeight.tif`, LiDAR basal area × height |
-| `EMB`  | `~/data` | embedding archives written by steps 2–4 |
+| `FLUX` | `data/flux/se_forest_hourly.csv` | hourly GPP and weather |
+| `CHM`  | `data/structure` | `<site>_BAxHeight.tif`, LiDAR basal area × height |
+| `EMB`  | `data/embeddings` | embedding archives written by steps 2–4 |
 
+See [data/README.md](data/README.md) for formats and for linking the shared data on the JupyterHub.
 The `pairs` and `embed` steps download from the Copernicus Data Space (openEO); they ask for a
 CDSE login in the browser.
 

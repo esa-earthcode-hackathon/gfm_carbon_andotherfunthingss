@@ -10,7 +10,7 @@ Embedding window around the tower (cells of 160 m; tower sits between the 4 cent
 Embedding type:
     raw   = embedding as is
     anom  = embedding minus the site's mean embedding (only change over time at a site)
-Inputs: met = SW_IN, SW_IN_POT, TA, VPD, (hour), day of year; modis = EVI, NIRv, NDWI_SWIR2, LST_Day
+Inputs: met = SW_IN, SW_IN_POT, TA, VPD, (hour), day of year; viirs = EVI, NIRv, NDWI_SWIR2, LST_Day
 Target: hourly GPP or daily mean GPP; flux day <-> nearest embedding within +-gap days
 Validation:
     loso = leave one site out  (new site)
@@ -38,7 +38,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # repo root -> gpp package
-from gpp.config import MET_DAILY, MET_HOURLY, MODIS, SITE_NAMES as SITES  # noqa: E402
+from gpp.config import MET_DAILY, MET_HOURLY, VIIRS, SITE_NAMES as SITES  # noqa: E402
 from gpp.utils import crop, log  # noqa: E402
 
 
@@ -106,7 +106,7 @@ def make_table(paired, scale, min_hours=6):
     """Hourly rows, or daily means of the daytime hours (days with >= min_hours hours)."""
     df = paired.copy()
     if scale == "daily":
-        agg = {c: "mean" for c in ["GPP", "SW_IN", "SW_IN_POT", "TA", "VPD"] + MODIS}
+        agg = {c: "mean" for c in ["GPP", "SW_IN", "SW_IN_POT", "TA", "VPD"] + VIIRS}
         agg.update({"doy": "first", "emb_idx": "first", "gap": "first", "hour": "size"})
         df = df.groupby(["site", "day"]).agg(agg).rename(columns={"hour": "n_hours"}).reset_index()
         df = df[df.n_hours >= min_hours].reset_index(drop=True)
@@ -267,8 +267,8 @@ def scatter(pred, arms, path, title):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--flux", default="data/Flux/se_forest_hourly.csv")
-    ap.add_argument("--archive", default="~/data/emb_archive_pairs")
+    ap.add_argument("--flux", default="data/flux/se_forest_hourly.csv")
+    ap.add_argument("--archive", default="data/embeddings/emb_archive_pairs")
     ap.add_argument("--out", default="outputs")
     ap.add_argument("--scales", nargs="+", default=["hourly"], help="hourly and/or daily")
     ap.add_argument("--gaps", nargs="+", type=int, default=[5])
@@ -318,7 +318,7 @@ def main():
 
                 for fold, tr, te in folds(df, cv):
                     for kind in ["rf", "xgb"]:
-                        for name, cols in [(f"{kind}_met", met), (f"{kind}_met_modis", met + MODIS)]:
+                        for name, cols in [(f"{kind}_met", met), (f"{kind}_met_viirs", met + VIIRS)]:
                             m = make_tree(kind, args.seed).fit(df.iloc[tr][cols], df.iloc[tr].GPP)
                             put(name, te, m.predict(df.iloc[te][cols]))
                         for (t, h), P in pooled.items():

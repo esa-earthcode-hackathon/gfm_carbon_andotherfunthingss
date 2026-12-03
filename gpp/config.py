@@ -23,4 +23,5 @@ TM_STATS = {"S2L2A": "untok_sen2l2a@224", "S1GRD": "untok_sen1grd@224"}
 # Predictors for the GPP models
 MET_HOURLY = ["SW_IN", "SW_IN_POT", "TA", "VPD", "hour_sin", "hour_cos", "doy_sin", "doy_cos"]
 MET_DAILY = ["SW_IN", "SW_IN_POT", "TA", "VPD", "doy_sin", "doy_cos"]
-MODIS = ["EVI", "NIRv", "NDWI_SWIR2", "LST_Day"]
+# Satellite indices at the tower supplied with the FLUXtrapolation data (VIIRS)
+VIIRS = ["EVI", "NIRv", "NDWI_SWIR2", "LST_Day"]

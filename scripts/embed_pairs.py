@@ -62,10 +62,10 @@ def download_s1(con, g, t0, t1, path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--pairs", default="s2_s1_pairs.csv")
+    ap.add_argument("--pairs", default="data/pairs/s2_s1_pairs.csv")
     ap.add_argument("--source", default="cdse", help="which s2_source rows to use from the pairs file")
     ap.add_argument("--site", default=None, help="only this site (default: all in the file)")
-    ap.add_argument("--out", default="~/data/emb_archive_pairs")
+    ap.add_argument("--out", default="data/embeddings/emb_archive_pairs")
     ap.add_argument("--model", default="terramind_v1_tiny")
     ap.add_argument("--min-clear", type=float, default=0.90, help="cloud-free fraction of the S2 chip")
     ap.add_argument("--s1-days", type=int, default=3, help="S1 median within +- this many days")

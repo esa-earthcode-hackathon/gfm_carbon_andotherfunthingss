@@ -13,7 +13,7 @@ Output  : <out>/encoder_finetuned.pt          fine-tuned encoder weights
 
 Usage:
   python scripts/finetune_terramind.py
-  python scripts/finetune_terramind.py --exclude-site SE-Svb --out ~/data/emb_archive_pairs_ft_noSvb
+  python scripts/finetune_terramind.py --exclude-site SE-Svb --out data/embeddings/emb_archive_pairs_ft_noSvb
 """
 from __future__ import annotations
 
@@ -111,9 +111,9 @@ def augment(s2, s1, y, rng):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--archive", default="~/data/emb_archive_pairs")
-    ap.add_argument("--chm", default="~/bucket/gfm_carbon/CHM")
-    ap.add_argument("--out", default="~/data/emb_archive_pairs_ft")
+    ap.add_argument("--archive", default="data/embeddings/emb_archive_pairs")
+    ap.add_argument("--chm", default="data/structure")
+    ap.add_argument("--out", default="data/embeddings/emb_archive_pairs_ft")
     ap.add_argument("--model", default="terramind_v1_tiny")
     ap.add_argument("--exclude-site", default=None, help="leave this site out of fine-tuning (strict LOSO)")
     ap.add_argument("--unfreeze", type=int, default=2, help="last transformer blocks to train")

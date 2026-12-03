@@ -33,6 +33,7 @@ dependencies:
   - xcube
   # ML / analysis
   - scikit-learn
+  - xgboost
   - pandas
   - matplotlib
   # notebooks

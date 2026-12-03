@@ -1,15 +1,15 @@
 .ipynb_checkpoints
-outputs/
-.env
-data/Flux/
-data/svartberget/
 __pycache__/
-
+.env
 outputs/
+
+# pipeline inputs and generated data (see data/README.md)
+data/flux
 data/Flux/
+data/structure
+data/lidar
+data/embeddings
 data/svartberget/
 *.nc
 *.tif
 *.npz
-__pycache__/
-.env

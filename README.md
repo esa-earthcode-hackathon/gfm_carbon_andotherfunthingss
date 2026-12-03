@@ -1,7 +1,5 @@
 # TerraMind embeddings for daily forest GPP
 
-## One-line Description
-
 Do frozen or fine-tuned TerraMind embeddings of Sentinel-1 and Sentinel-2 improve daily GPP prediction
 at forest sites that a model has not seen?
 
@@ -10,7 +8,7 @@ at forest sites that a model has not seen?
 Eddy-covariance towers measure gross primary productivity (GPP) at single points. Upscaling to unmonitored
 forest needs predictors that transfer between sites. Weather explains the daily light and temperature response,
 but not differences in canopy state and structure. Earth-observation foundation models such as TerraMind
-(Jakubik et al., 2025) compress multispectral and radar imagery into embeddings that may carry this information.
+[1] compress multispectral and radar imagery into embeddings that may carry this information.
 
 ## Goals
 
@@ -18,33 +16,77 @@ but not differences in canopy state and structure. Earth-observation foundation 
 2. Compare input modalities: Sentinel-2 only, Sentinel-1 only, and both.
 3. Test whether fine-tuning TerraMind on LiDAR forest structure (basal area × height) improves the embeddings for GPP.
 
+## Methodology
+
+```mermaid
+flowchart LR
+    subgraph D[Input data]
+        F[/ICOS flux towers<br>GPP · weather/]
+        S2[/Sentinel-2 L2A/]
+        S1[/Sentinel-1 GRD/]
+        L[/Airborne LiDAR<br>basal area × height/]
+    end
+    subgraph P[Pre-processing]
+        DG[Daily GPP<br>aggregation]
+        CH[Co-registered chips<br>2.24 km · 10 m · cloud mask]
+        ST[Structure target<br>160 m grid]
+    end
+    subgraph M[Foundation model]
+        TM[TerraMind v1-tiny<br>frozen encoder<br>S2 · S1 · S2+S1]
+        FT[TerraMind fine-tuning<br>structure regression]
+    end
+    subgraph X[Feature extraction]
+        EF[Embedding features<br>640 m window · PCA]
+        PA[Day–image pairing<br>± 5 days]
+    end
+    subgraph E[Modelling and evaluation]
+        XG[XGBoost<br>weather + embedding]
+        CV[Leave-one-site-out<br>cross-validation]
+        R([NRMSE per held-out site])
+    end
+    F --> DG --> PA
+    S2 --> CH
+    S1 --> CH
+    CH --> TM --> EF --> PA --> XG --> CV --> R
+    L --> ST --> FT
+    CH --> FT --> EF
+
+    classDef s2 fill:#e8f1fc,stroke:#257de0
+    classDef s1 fill:#fdeee6,stroke:#f47230
+    classDef lidar fill:#efecfc,stroke:#6a4ce2
+    classDef out fill:#191919,stroke:#191919,color:#ffffff
+    class S2 s2
+    class S1 s1
+    class L,ST,FT lidar
+    class R out
+```
+
+## Run it
+
+```bash
+conda activate terramind-gpp               # environment: see Setup below
+# put the input data in data/ (see data/README.md)
+bash run_pipeline.sh                       # all steps
+bash run_pipeline.sh experiments report    # modelling only, reuses existing embeddings
+```
+
+Steps, settings and design choices: [WORKFLOW.md](WORKFLOW.md). Where the input data go: [data/README.md](data/README.md).
+
 ## Datasets
 
 | Dataset | Use | Source |
 |---|---|---|
-| ICOS eddy-covariance GPP and weather, SE-Htm, SE-Nor, SE-Ros, SE-Svb (2017–2019) | target and weather predictors | ICOS Carbon Portal |
-| Sentinel-2 L2A (12 bands + SCL) | TerraMind input | Copernicus Data Space Ecosystem, openEO |
-| Sentinel-1 GRD, σ⁰ VV/VH, Copernicus DEM 30 m | TerraMind input | Copernicus Data Space Ecosystem, openEO |
-| Airborne LiDAR basal area × height | fine-tuning target | team (RM) |
-| TerraMind v1-tiny | foundation model | IBM / ESA, via TerraTorch |
+| FLUXtrapolation: hourly GPP, weather and VIIRS indices at SE-Htm, SE-Nor, SE-Ros, SE-Svb | target and weather predictors | [2], [3] |
+| Sentinel-2 L2A (12 bands + SCL), 2017–2019 | TerraMind input | Copernicus Data Space Ecosystem, via openEO [6] |
+| Sentinel-1 GRD, σ⁰ VV/VH, terrain from Copernicus DEM GLO-30 | TerraMind input | Copernicus Data Space Ecosystem, via openEO [6], [7] |
+| Airborne LiDAR basal area × height | fine-tuning target | project data, derived from airborne LiDAR |
+| TerraMind v1-tiny | foundation model | [1], loaded with TerraTorch [4] |
 
-Large data are not in git: flux data, structure rasters and embeddings live on the hub bucket (`~/bucket/gfm_carbon/`).
+Contains modified Copernicus Sentinel data (2017–2019).
 
-## Workflow/Roadmap
+## Results
 
-![Methodology](docs/methodology.png)
-
-Run the full pipeline with one command; steps, inputs and settings are in [WORKFLOW.md](WORKFLOW.md).
-
-```bash
-conda activate terramind-gpp
-bash run_pipeline.sh                       # all steps
-bash run_pipeline.sh experiments report    # modelling only
-```
-
-## Results/Findings
-
-Daily GPP, leave-one-site-out, XGBoost with weather ± embedding (640 m window), mean of 3 seeds.
+Daily GPP, leave-one-site-out, XGBoost [5] with weather ± embedding (640 m window), mean of 3 seeds.
 NRMSE = RMSE / mean observed GPP of the held-out site, pooled over all sites.
 
 | Input | NRMSE |
@@ -59,9 +101,9 @@ NRMSE = RMSE / mean observed GPP of the held-out site, pooled over all sites.
 - Sentinel-2 embeddings alone add no skill at an unseen site; combining them with Sentinel-1 is worse than Sentinel-1 alone.
 - Fine-tuning on forest structure made the embeddings more site-specific and did not improve GPP.
 
-Figures and per-site tables: `outputs/report/` after `bash run_pipeline.sh report`.
+Per-site tables and figures are written to `outputs/report/` by `bash run_pipeline.sh report`.
 
-## Lessons Learned
+## Lessons learned
 
 - The daily target and a footprint-sized embedding window (640 m) mattered more than the model type.
 - With four sites, site identity in the embeddings is easily mistaken for transferable signal; leave-one-site-out
@@ -69,28 +111,20 @@ Figures and per-site tables: `outputs/report/` after `bash run_pipeline.sh repor
 - Only cloud-free Sentinel-2 dates were used, also for the Sentinel-1-only arm; Sentinel-1 could provide far more dates.
 - Caveats: four sites, and SE-Ros and SE-Svb are about 10 km apart.
 
-## References
-
-- Jakubik, J. et al. (2025). TerraMind: Large-Scale Generative Multimodality for Earth Observation. ICCV 2025. arXiv:2504.11171.
-- Chen, T. and Guestrin, C. (2016). XGBoost: A Scalable Tree Boosting System. KDD 2016.
-- ICOS Carbon Portal: https://www.icos-cp.eu/
-- Copernicus Data Space Ecosystem: https://dataspace.copernicus.eu/
-
 ## Repository structure
 
 | Path | Content |
 |---|---|
 | `run_pipeline.sh` | full workflow, one step per script |
 | `gpp/` | shared code: site list, chip grid, TerraMind loading, structure target |
-| `scripts/` | one script per pipeline step (see [WORKFLOW.md](WORKFLOW.md)) |
-| `data/pairs/` | S2–S1 pair dates |
-| `docs/` | methodology figure |
-| `contributor_folders/` | individual work |
-| `legacy/` | early prototype code, not used by the pipeline |
+| `scripts/` | one script per pipeline step |
+| `data/` | inputs (see [data/README.md](data/README.md)); only `pairs/` is in git |
+| `0_preprocessing_fluxtrapolation.ipynb` | extraction of the four sites from FLUXtrapolation |
+| `environment.yml` | conda environment |
 
 ## Setup (EarthCODE JupyterHub)
 
-Creates the `terramind-gpp` environment (Python 3.12, TerraTorch, xcube, odc-stac, PDAL) and registers it as a Jupyter kernel.
+Creates the `terramind-gpp` environment and registers it as a Jupyter kernel.
 
 ```bash
 source /opt/conda/etc/profile.d/conda.sh
@@ -108,4 +142,12 @@ python -m ipykernel install --user --name terramind-gpp --display-name "TerraMin
 python scripts/check_terramind_env.py --model
 ```
 
-Then reload JupyterLab and select the **TerraMind GPP** kernel.
+## References
+
+1. Jakubik, J., Yang, F., Blumenstiel, B., et al. (2025). TerraMind: Large-Scale Generative Multimodality for Earth Observation. *ICCV 2025*. [arXiv:2504.11171](https://arxiv.org/abs/2504.11171)
+2. Fries, A., Nelson, J. A., Jung, M., Reichstein, M., Peters, J. (2026). FLUXtrapolation: A benchmark on extrapolating ecosystem fluxes. [arXiv:2605.19812](https://arxiv.org/abs/2605.19812)
+3. FLUXtrapolation dataset, Harvard Dataverse. [doi:10.7910/DVN/Q1MPVG](https://doi.org/10.7910/DVN/Q1MPVG)
+4. Gomes, C., Blumenstiel, B., de Sousa Almeida, J. L., et al. (2025). TerraTorch: The Geospatial Foundation Models Toolkit. *IGARSS 2025*. [arXiv:2503.20563](https://arxiv.org/abs/2503.20563)
+5. Chen, T., Guestrin, C. (2016). XGBoost: A Scalable Tree Boosting System. *KDD 2016*. [doi:10.1145/2939672.2939785](https://doi.org/10.1145/2939672.2939785)
+6. Copernicus Data Space Ecosystem. https://dataspace.copernicus.eu/
+7. Copernicus DEM GLO-30. [doi:10.5270/ESA-c5d3d65](https://doi.org/10.5270/ESA-c5d3d65)

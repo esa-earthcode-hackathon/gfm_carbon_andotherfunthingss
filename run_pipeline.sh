@@ -6,17 +6,18 @@
 # Example: bash run_pipeline.sh experiments report               # re-run only the modelling part
 #
 # Each step skips work whose output already exists, so the script can be re-run after a failure.
-# Requirements: conda env "terramind-gpp" (environment.yml) and a CDSE account (openEO login in a browser)
-# for the "pairs" and "embed" steps. Settings below can be overridden from the shell, e.g.
+# Requirements: conda env "terramind-gpp" (environment.yml), the input data in data/ (see data/README.md),
+# and a CDSE account (openEO login in a browser) for the "pairs" and "embed" steps.
+# Settings below can be overridden from the shell, e.g.
 #   SEEDS="42 1 2" bash run_pipeline.sh experiments report
 set -euo pipefail
 cd "$(dirname "$0")"
 
 # ----------------------------------------------------------------------------- settings
-FLUX="${FLUX:-$HOME/bucket/gfm_carbon/flux/se_forest_hourly.csv}"   # hourly ICOS flux + weather
-CHM="${CHM:-$HOME/bucket/gfm_carbon/CHM}"                           # SE-*_BAxHeight.tif
-PAIRS="${PAIRS:-data/pairs/s2_s1_pairs.csv}"                        # S2-S1 pair dates
-EMB="${EMB:-$HOME/data}"                                            # embedding archives (large, not in git)
+FLUX="${FLUX:-data/flux/se_forest_hourly.csv}"      # hourly GPP + weather (FLUXtrapolation extract)
+CHM="${CHM:-data/structure}"                         # <site>_BAxHeight.tif rasters (from LiDAR)
+PAIRS="${PAIRS:-data/pairs/s2_s1_pairs.csv}"         # S2-S1 pair dates (in git)
+EMB="${EMB:-data/embeddings}"                        # embedding archives (generated, not in git)
 RUNS="${RUNS:-outputs/runs}"                                        # experiment results
 REPORT="${REPORT:-outputs/report}"                                  # final tables and figures
 SEEDS="${SEEDS:-42}"
@@ -28,11 +29,18 @@ log() { printf '\n[%s] == %s\n' "$(date +%H:%M:%S)" "$*"; }
 has_npz() { compgen -G "$1/*/*.npz" > /dev/null; }
 
 # ----------------------------------------------------------------------------- steps
+check_inputs() {
+    local missing=0
+    [[ -f "$FLUX" ]] || { echo "missing flux table: $FLUX (see data/README.md)"; missing=1; }
+    compgen -G "$CHM/*_BAxHeight.tif" > /dev/null || echo "note: no structure rasters in $CHM; the finetune step will fail"
+    return $missing
+}
+
 step_pairs() {
     log "1. S2-S1 pair dates -> $PAIRS"
     if [[ -f "$PAIRS" ]]; then echo "exists, skipped"; return; fi
-    python scripts/check_s2_s1_pairs.py
-    mkdir -p "$(dirname "$PAIRS")" && mv s2_s1_pairs.csv "$PAIRS"
+    mkdir -p "$(dirname "$PAIRS")"
+    python scripts/check_s2_s1_pairs.py          # writes data/pairs/s2_s1_pairs.csv
 }
 
 step_embed() {
@@ -85,6 +93,7 @@ step_report() {
 # ----------------------------------------------------------------------------- run
 STEPS=("$@")
 [[ ${#STEPS[@]} -eq 0 ]] && STEPS=(pairs embed modality finetune experiments report)
+check_inputs
 for s in "${STEPS[@]}"; do
     declare -F "step_$s" > /dev/null || { echo "unknown step: $s"; exit 1; }
     "step_$s"
