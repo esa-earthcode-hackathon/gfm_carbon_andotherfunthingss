@@ -78,3 +78,7 @@ Then reload JupyterLab and select the **TerraMind GPP** kernel.
 
 ## References
 
+
+## Workflow
+
+See [WORKFLOW.md](WORKFLOW.md) to run the full pipeline (`bash run_pipeline.sh`).
