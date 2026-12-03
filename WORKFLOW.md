@@ -1,0 +1,59 @@
+# Workflow: TerraMind embeddings for daily forest GPP
+
+Predict daily gross primary productivity (GPP) at four ICOS forest sites in Sweden
+(SE-Htm, SE-Nor, SE-Ros, SE-Svb) from weather and frozen or fine-tuned TerraMind embeddings
+of Sentinel-2 and Sentinel-1, evaluated leave-one-site-out.
+
+![Methodology](docs/methodology.png)
+
+## Run everything
+
+```bash
+conda env create -f environment.yml        # once
+conda activate terramind-gpp
+python scripts/check_terramind_env.py      # TerraMind loads and runs
+
+bash run_pipeline.sh                       # all steps
+bash run_pipeline.sh experiments report    # only the modelling part
+SEEDS="42 1 2" bash run_pipeline.sh experiments report
+```
+
+Steps skip work whose output already exists. Inputs that are not in git:
+
+| Variable | Default | Content |
+|---|---|---|
+| `FLUX` | `~/bucket/gfm_carbon/flux/se_forest_hourly.csv` | hourly ICOS GPP and weather |
+| `CHM`  | `~/bucket/gfm_carbon/CHM` | `SE-*_BAxHeight.tif`, LiDAR basal area × height |
+| `EMB`  | `~/data` | embedding archives written by steps 2–4 |
+
+The `pairs` and `embed` steps download from the Copernicus Data Space (openEO); they ask for a
+CDSE login in the browser.
+
+## Steps
+
+| # | Step | Script | Output |
+|---|---|---|---|
+| 1 | `pairs` | `check_s2_s1_pairs.py` | `data/pairs/s2_s1_pairs.csv`: S2 dates (May–July 2017–2019) with an S1 acquisition within ± 3 days |
+| 2 | `embed` | `embed_pairs.py` | `emb_archive_pairs/`: S2 L2A + S1 GRD chips (224 × 224 px, 10 m, centred on the tower, ≥ 85 % cloud-free), frozen TerraMind v1-tiny tokens (14 × 14 × 192) |
+| 3 | `modality` | `embed_modality.py` | `emb_archive_s2only/`, `emb_archive_s1only/`: same dates and chips, one modality |
+| 4 | `finetune` | `finetune_terramind.py` | `emb_archive_pairs_ft/`: TerraMind with the last 2 blocks fine-tuned to regress BA×H per 160 m token, then re-embedded |
+| 5 | `experiments` | `run_experiments.py` | `outputs/runs/<arm>/seed<n>/`: daily GPP, flux day paired with the nearest image within ± 5 days, XGBoost on weather ± 8 PCA components of the 640 m embedding window, leave-one-site-out |
+| 6 | `report` | `modality_report.py` | `outputs/report/`: NRMSE tables (`tables.md`) and figures |
+
+`diagnose_finetune.py` is an optional check of why fine-tuning did not help (site-identity
+variance ratio of the embeddings, per-site bias, target alignment).
+
+## Design choices
+
+- Target: daily mean of daytime GPP (≥ 6 valid hours), which removes the diurnal light cycle.
+- Embedding window: mean of the 4 × 4 tokens around the tower (640 m), close to the flux footprint.
+- PCA is fitted on the training sites of each fold only, so the held-out site does not leak into the features.
+- Baseline ("No embedding"): the same XGBoost with weather and day of year only.
+- NRMSE = RMSE / mean observed GPP of the held-out site; whiskers in the figures show the
+  25th–75th percentile of the daily absolute error with the same normalisation.
+
+## Caveats
+
+- Four sites only; SE-Ros and SE-Svb are ~10 km apart, so when one is held out its neighbour is in training.
+- The fine-tuned encoder saw the structure maps of all four sites.
+- Only cloud-free S2 dates are used (94 image pairs, 386 site-days), also for the S1-only arm.
