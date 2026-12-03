@@ -26,6 +26,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # repo root -> gpp package
+from gpp import config as C  # noqa: E402
 from gpp.chips import build_inputs, chip_grid, extent, open_on_grid  # noqa: E402
 from gpp.config import CHIP, S1_BANDS, S2_BANDS, SITES  # noqa: E402
 from gpp.terramind import Embedder  # noqa: E402
@@ -38,7 +39,7 @@ def download_s2(con, g, t0, t1, path):
     if path.exists():
         return
     cube = (con.load_collection("SENTINEL2_L2A", spatial_extent=extent(g), temporal_extent=[t0, t1],
-                                bands=S2_BANDS + ["SCL"], max_cloud_cover=60)
+                                bands=S2_BANDS + ["SCL"], max_cloud_cover=C.get("imagery.s2_max_cloud_download"))
             .resample_spatial(resolution=10, projection=g["epsg"]))
     log(f"  submit S2 {path.name}")
     cube.execute_batch(outputfile=str(path), out_format="netCDF", title=f"S2 {path.stem}")
@@ -62,13 +63,13 @@ def download_s1(con, g, t0, t1, path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--pairs", default="data/pairs/s2_s1_pairs.csv")
-    ap.add_argument("--source", default="cdse", help="which s2_source rows to use from the pairs file")
+    ap.add_argument("--pairs", default=C.path("pairs"))
+    ap.add_argument("--source", default=C.get("imagery.s2_source"), help="which s2_source rows to use from the pairs file")
     ap.add_argument("--site", default=None, help="only this site (default: all in the file)")
-    ap.add_argument("--out", default="data/embeddings/emb_archive_pairs")
-    ap.add_argument("--model", default="terramind_v1_tiny")
-    ap.add_argument("--min-clear", type=float, default=0.90, help="cloud-free fraction of the S2 chip")
-    ap.add_argument("--s1-days", type=int, default=3, help="S1 median within +- this many days")
+    ap.add_argument("--out", default=C.path("embeddings") / "emb_archive_pairs")
+    ap.add_argument("--model", default=C.get("model.terramind"))
+    ap.add_argument("--min-clear", type=float, default=C.get("imagery.min_clear"), help="cloud-free fraction of the S2 chip")
+    ap.add_argument("--s1-days", type=int, default=C.get("imagery.s1_days"), help="S1 median within +- this many days")
     ap.add_argument("--parallel-jobs", type=int, default=2, help="openEO batch jobs at the same time")
     args = ap.parse_args()
 

@@ -41,11 +41,12 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # repo root -> gpp package
+from gpp import config as C  # noqa: E402
 from gpp.config import SITE_NAMES as SITES  # noqa: E402
 
 POOLED = "All sites"
 ORDER = SITES + [POOLED]
-MODEL, BASE = "xgb_met_raw_c4", "xgb_met"
+MODEL, BASE = f"xgb_met_raw_c{2 * C.get('report.window')}", "xgb_met"   # window from config.yaml
 
 INK, INK2, GRID = "#191919", "#5c5c5c", "#e6e6e6"
 GREY = "#a3a3a3"                                                    # no-embedding baseline
@@ -174,16 +175,20 @@ def main():
     ap.add_argument("--ft-frozen", nargs="+", help="frozen S2+S1 run(s) with the same seed(s) as the fine-tuned runs")
     ap.add_argument("--ft", nargs="+", help="run folder(s) with embeddings from the fine-tuned encoder")
     ap.add_argument("--ft-light", nargs="+", help="run folder(s) from the light fine-tune (SE-Nor excluded)")
-    ap.add_argument("--setting", default="loso_daily_gap5")
+    ap.add_argument("--setting", default=C.report_setting())
     ap.add_argument("--whisker", choices=["days", "seeds"], default="days")
-    ap.add_argument("--out", default="outputs/modality_report")
+    ap.add_argument("--out", default=C.path("report"))
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    base_note = ("No embedding: XGB on daily weather (SW_IN, SW_IN_POT, TA, VPD) and day of year. "
-                 "Embedding arms: the same predictors plus a TerraMind embedding (640 m window). "
-                 "Trained on three sites, tested on the held-out site. NRMSE = RMSE / mean observed GPP "
-                 "of the held-out site.")
+    cv, scale = args.setting.split("_")[:2]
+    cv_name = {"loso": "leave-one-site-out", "loyo": "leave-one-year-out"}.get(cv, cv)
+    held = "site" if cv == "loso" else "year"
+    win = f"{2 * C.get('report.window') * 160} m"
+    base_note = (f"No embedding: XGB on {scale} weather (SW_IN, SW_IN_POT, TA, VPD) and day of year. "
+                 f"Embedding arms: the same predictors plus a TerraMind embedding ({win} window). "
+                 f"Cross-validation: {cv_name}. NRMSE = RMSE / mean observed GPP "
+                 f"of the held-out {held}.")
     md = []
 
     # --- 1. modality comparison
@@ -197,10 +202,10 @@ def main():
     ORDER = [x for x in SITES if x in set(A.site)] + [POOLED]
     A.round(3).to_csv(out / "modality_per_site.csv", index=False)
     E.round(2).to_csv(out / "modality_daily_errors.csv", index=False)
-    md += tables_md(A, L, "Modality, daily GPP, leave-one-site-out, XGB 640 m", [base_note])
+    md += tables_md(A, L, f"Modality, {scale} GPP, {cv_name}, XGB {win}", [base_note])
     md += [f"**Figure caption (fig_modality_nrmse):** {caption(A, args.whisker)}", ""]
     figure(A, L, dict(zip(L, [GREY, BLUE, ORANGE, AQUA])),
-           "Leave-one-site-out daily GPP error by input modality (XGBoost, 640 m)",
+           f"{cv_name.capitalize()} {scale} GPP error by input modality (XGBoost, {win})",
            out / "fig_modality_nrmse", args.whisker)
 
     # --- 2. frozen vs fine-tuned (S2+S1 encoder)
@@ -220,12 +225,12 @@ def main():
                 "structure maps.")
         if args.ft_light:
             note += " Light fine-tune: last block only, 5 epochs, SE-Nor excluded."
-        md += tables_md(A, F, "Frozen vs fine-tuned TerraMind, daily GPP, leave-one-site-out, XGB 640 m",
+        md += tables_md(A, F, f"Frozen vs fine-tuned TerraMind, {scale} GPP, {cv_name}, XGB {win}",
                         [base_note, note])
         md += [f"**Figure caption (fig_finetune_nrmse):** {caption(A, args.whisker)} {note}", ""]
         # frozen keeps the S2+S1 colour of the modality figure; fine-tuned arms get their own hue
         figure(A, F, dict(zip(F, [GREY, AQUA, VIOLET, VIOLET_LIGHT])),
-               "Leave-one-site-out daily GPP error: frozen vs. fine-tuned TerraMind (XGBoost, 640 m)",
+               f"{cv_name.capitalize()} {scale} GPP error: frozen vs. fine-tuned TerraMind (XGBoost, {win})",
                out / "fig_finetune_nrmse", args.whisker)
 
     (out / "tables.md").write_text("\n".join(md))

@@ -15,18 +15,27 @@ python scripts/check_terramind_env.py      # TerraMind loads and runs
 
 bash run_pipeline.sh                       # all steps
 bash run_pipeline.sh experiments report    # only the modelling part
-SEEDS="42 1 2" bash run_pipeline.sh experiments report
 ```
 
-Steps skip work whose output already exists. Input locations (defaults, override as shell variables):
+## Settings
 
-| Variable | Default | Content |
-|---|---|---|
-| `FLUX` | `data/flux/se_forest_hourly.csv` | hourly GPP and weather |
-| `CHM`  | `data/structure` | `<site>_BAxHeight.tif`, LiDAR basal area × height |
-| `EMB`  | `data/embeddings` | embedding archives written by steps 2–4 |
+Everything a user changes is in `config.yaml`; the scripts take their defaults from it.
 
-See [data/README.md](data/README.md) for formats and for linking the shared data on the JupyterHub.
+| Section | Controls |
+|---|---|
+| `sites` | tower names and coordinates (names must match the flux table and `<site>_BAxHeight.tif`) |
+| `study` | years and months searched for images |
+| `paths` | flux table, structure rasters, pair dates, embeddings, results, report |
+| `imagery` | cloud thresholds, chip clear fraction, S1 window around the S2 date |
+| `model` | TerraMind backbone |
+| `finetune` | trained blocks, epochs, learning rates |
+| `experiments` | daily/hourly target, pairing gap, cross-validation, embedding windows, PCA, seeds |
+| `report` | embedding window shown in the final tables and figures |
+
+`python -m gpp.config check` validates the file and lists which inputs exist. A second setup can live in its own
+file: `GPP_CONFIG=my_config.yaml bash run_pipeline.sh`. Command-line options of each script still override the file.
+
+See [data/README.md](data/README.md) for input formats and for linking the shared data on the JupyterHub.
 The `pairs` and `embed` steps download from the Copernicus Data Space (openEO); they ask for a
 CDSE login in the browser.
 
@@ -45,7 +54,7 @@ Shared code lives in the `gpp/` package and is imported by every script:
 
 | Module | Content |
 |---|---|
-| `gpp/config.py` | sites, bands, chip geometry, predictor lists |
+| `gpp/config.py` | loads and validates `config.yaml`; fixed constants (bands, chip geometry, predictors) |
 | `gpp/chips.py` | chip grid around a tower, reading openEO downloads onto it, S2/S1 input selection |
 | `gpp/terramind.py` | input standardisation, TerraMind encoder, frozen embedding |
 | `gpp/structure.py` | BA×H target on the 160 m token grid |

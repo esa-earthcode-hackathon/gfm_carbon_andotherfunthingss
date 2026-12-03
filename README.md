@@ -65,12 +65,17 @@ flowchart LR
 
 ```bash
 conda activate terramind-gpp               # environment: see Setup below
-# put the input data in data/ (see data/README.md)
+# 1. put the input data in data/              (see data/README.md)
+# 2. set sites, study period and options in config.yaml
+python -m gpp.config check                 # validates config.yaml and shows which inputs exist
 bash run_pipeline.sh                       # all steps
 bash run_pipeline.sh experiments report    # modelling only, reuses existing embeddings
 ```
 
-Steps, settings and design choices: [WORKFLOW.md](WORKFLOW.md). Where the input data go: [data/README.md](data/README.md).
+To run for other towers, edit `sites` and `study` in `config.yaml`, put the matching flux table and
+structure rasters in `data/`, and run the pipeline; no code changes are needed. Keep several setups side by side
+with `GPP_CONFIG=my_config.yaml bash run_pipeline.sh`.
+Steps and design choices: [WORKFLOW.md](WORKFLOW.md).
 
 ## Datasets
 
@@ -115,8 +120,9 @@ Per-site tables and figures are written to `outputs/report/` by `bash run_pipeli
 
 | Path | Content |
 |---|---|
+| `config.yaml` | all user settings: sites, study period, paths, thresholds, model, seeds |
 | `run_pipeline.sh` | full workflow, one step per script |
-| `gpp/` | shared code: site list, chip grid, TerraMind loading, structure target |
+| `gpp/` | shared code: config loader, chip grid, TerraMind loading, structure target |
 | `scripts/` | one script per pipeline step |
 | `data/` | inputs (see [data/README.md](data/README.md)); only `pairs/` is in git |
 | `0_preprocessing_fluxtrapolation.ipynb` | extraction of the four sites from FLUXtrapolation |

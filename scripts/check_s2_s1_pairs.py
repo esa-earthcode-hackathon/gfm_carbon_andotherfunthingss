@@ -13,14 +13,15 @@ import pandas as pd
 from pystac_client import Client
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # repo root -> gpp package
+from gpp import config as C  # noqa: E402
 from gpp.config import SITES  # noqa: E402
 
 # ============================== SETTINGS ==============================
-START, END = "2017-01-01", "2019-06-27"   # study period
-MONTHS = [5, 6, 7]                        # May, June, July
-S2_MAX_CLOUD = 30                         # % scene cloud cover (whole tile, not the chip)
-GAPS = [1, 3, 6, 12]                      # max days between S2 and S1 acquisition
-OUT_CSV = "data/pairs/s2_s1_pairs.csv"
+START, END = str(C.get("study.start")), str(C.get("study.end"))   # study period (config.yaml)
+MONTHS = C.get("study.months")
+S2_MAX_CLOUD = C.get("imagery.s2_max_scene_cloud")   # % scene cloud cover (whole tile, not the chip)
+GAPS = C.get("imagery.pair_gaps")            # max days between S2 and S1 acquisition
+OUT_CSV = C.path("pairs")
 # =======================================================================
 
 import time
@@ -115,6 +116,7 @@ for site, (lat, lon) in SITES.items():
 
 pairs = pd.concat(rows, ignore_index=True)
 pairs["year"], pairs["month"] = pairs.date.dt.year, pairs.date.dt.month
+OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
 pairs.to_csv(OUT_CSV, index=False)
 
 pd.set_option("display.width", 160)

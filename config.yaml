@@ -1,0 +1,65 @@
+# Settings for the TerraMind-GPP workflow.
+# Edit this file to run the pipeline for other sites, periods or settings; no code changes are needed.
+# Relative paths are relative to the repository root.
+# To keep several setups, copy this file and select it with:  GPP_CONFIG=my_config.yaml bash run_pipeline.sh
+# Command-line options of the individual scripts still override these values.
+
+# Flux towers: name -> [latitude, longitude] (WGS84).
+# Names must match the "site" column of the flux table and the structure raster names (<site>_BAxHeight.tif).
+sites:
+  SE-Htm: [56.09763, 13.41897]
+  SE-Nor: [60.08650, 17.47950]
+  SE-Ros: [64.17250, 19.73800]
+  SE-Svb: [64.25611, 19.77450]
+
+# Image dates searched: every year from start to end, only in these months.
+study:
+  start: "2017-01-01"
+  end: "2019-06-27"
+  months: [5, 6, 7]
+
+# Inputs and outputs (see data/README.md).
+paths:
+  flux: data/flux/se_forest_hourly.csv     # hourly GPP + weather, one row per site and hour
+  structure: data/structure                # <site>_BAxHeight.tif, used for fine-tuning
+  pairs: data/pairs/s2_s1_pairs.csv        # S2 dates with a nearby S1 acquisition (written by step "pairs")
+  embeddings: data/embeddings              # embedding archives (written by steps "embed", "modality", "finetune")
+  runs: outputs/runs                       # experiment results
+  report: outputs/report                   # final tables and figures
+
+# Sentinel-2 / Sentinel-1 selection.
+imagery:
+  s2_max_scene_cloud: 30      # % cloud of the whole S2 scene in the catalogue search ("pairs")
+  s2_max_cloud_download: 60   # % scene cloud allowed when downloading ("embed")
+  min_clear: 0.85             # minimum cloud-free fraction of the 2.24 km chip (SCL)
+  s1_days: 3                  # S1 = median of acquisitions within +- this many days of the S2 date
+  pair_gaps: [1, 3, 6, 12]    # S2-S1 gaps (days) summarised by the pair search
+  s2_source: cdse             # which catalogue's S2 dates to embed (cdse or earthsearch)
+
+# Foundation model (TerraTorch backbone name).
+model:
+  terramind: terramind_v1_tiny
+
+# Fine-tuning TerraMind on the structure target.
+finetune:
+  unfreeze: 2                 # last transformer blocks to train (+ final norm)
+  epochs: 15
+  batch: 4
+  lr_encoder: 1.0e-4
+  lr_head: 1.0e-3
+  val_frac: 0.15
+  seed: 42
+
+# GPP experiments.
+experiments:
+  scales: [daily]             # daily and/or hourly target
+  gaps: [5]                   # pair each flux day with the nearest image within +- this many days
+  cv: [loso]                  # loso = leave one site out, loyo = leave one year out
+  windows: [2, 3]             # embedding window half-width in 160 m tokens (2 = 640 m, 3 = 960 m)
+  pca: 8                      # embedding components for the tree models
+  seeds: [42]                 # one run per seed
+  cnn: {half: 5, epochs: 60, patience: 10, width: 16, dropout: 0.3, lr: 1.0e-3}
+
+# Final tables and figures.
+report:
+  window: 2                   # window half-width of the model shown (2 = 640 m)

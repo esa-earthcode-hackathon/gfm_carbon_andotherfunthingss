@@ -21,6 +21,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # repo root -> gpp package
+from gpp import config as C  # noqa: E402
 from gpp.chips import chip_grid, open_on_grid  # noqa: E402
 from gpp.config import S2_BANDS, SCL_CLEAR, SITES  # noqa: E402
 from gpp.structure import target_grid  # noqa: E402
@@ -51,11 +52,11 @@ def site_ratio(X, site):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--frozen", default="data/embeddings/emb_archive_pairs")
-    ap.add_argument("--ft", default="data/embeddings/emb_archive_pairs_ft")
+    ap.add_argument("--frozen", default=C.path("embeddings") / "emb_archive_pairs")
+    ap.add_argument("--ft", default=C.path("embeddings") / "emb_archive_pairs_ft")
     ap.add_argument("--frozen-run", required=True, help="outputs/experiments_... of the frozen run")
     ap.add_argument("--ft-run", required=True, help="outputs/experiments_... of the fine-tuned run")
-    ap.add_argument("--chm", default="data/structure")
+    ap.add_argument("--chm", default=C.path("structure"))
     args = ap.parse_args()
     pd.set_option("display.width", 160)
 

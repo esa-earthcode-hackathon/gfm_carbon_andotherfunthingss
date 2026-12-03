@@ -1,6 +1,6 @@
 # Data
 
-Put the inputs here before running `bash run_pipeline.sh`. Only `pairs/` is in git; everything else is
+Put the inputs here before running `bash run_pipeline.sh`. All locations can be changed under `paths` in `config.yaml`. Only `pairs/` is in git; everything else is
 ignored because of size or licence.
 
 | Folder | What goes in | Format | Used by |
@@ -12,6 +12,8 @@ ignored because of size or licence.
 | `embeddings/` | written by the pipeline (`emb_archive_*`) | NPZ + netCDF downloads | `experiments` |
 
 ## Flux table
+
+Site names in the `site` column must match the names under `sites` in `config.yaml`.
 
 Columns used: `site`, `time` (hourly timestamp), `GPP`, `SW_IN`, `SW_IN_POT`, `TA`, `VPD`, `EVI`, `NIRv`,
 `NDWI_SWIR2`, `LST_Day`. Rows are daytime hours. The table is an extract of the FLUXtrapolation dataset

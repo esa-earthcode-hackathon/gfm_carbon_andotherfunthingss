@@ -38,6 +38,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # repo root -> gpp package
+from gpp import config as C  # noqa: E402
 from gpp.config import MET_DAILY, MET_HOURLY, VIIRS, SITE_NAMES as SITES  # noqa: E402
 from gpp.utils import crop, log  # noqa: E402
 
@@ -267,30 +268,30 @@ def scatter(pred, arms, path, title):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--flux", default="data/flux/se_forest_hourly.csv")
-    ap.add_argument("--archive", default="data/embeddings/emb_archive_pairs")
-    ap.add_argument("--out", default="outputs")
-    ap.add_argument("--scales", nargs="+", default=["hourly"], help="hourly and/or daily")
-    ap.add_argument("--gaps", nargs="+", type=int, default=[5])
-    ap.add_argument("--cv", nargs="+", default=["loso", "loyo"], help="loso and/or loyo")
-    ap.add_argument("--windows", nargs="+", type=int, default=[1, 3, 5],
+    ap.add_argument("--flux", default=C.path("flux"))
+    ap.add_argument("--archive", default=C.path("embeddings") / "emb_archive_pairs")
+    ap.add_argument("--out", default=C.path("runs"))
+    ap.add_argument("--scales", nargs="+", default=C.get("experiments.scales"), help="hourly and/or daily")
+    ap.add_argument("--gaps", nargs="+", type=int, default=C.get("experiments.gaps"))
+    ap.add_argument("--cv", nargs="+", default=C.get("experiments.cv"), help="loso and/or loyo")
+    ap.add_argument("--windows", nargs="+", type=int, default=C.get("experiments.windows"),
                     help="half-width in cells for RF/XGB pooling: 1 -> 2x2 (320 m), 3 -> 6x6 (960 m), 5 -> 10x10 (1.6 km)")
-    ap.add_argument("--pca", type=int, default=8)
+    ap.add_argument("--pca", type=int, default=C.get("experiments.pca"))
     ap.add_argument("--no-cnn", action="store_true")
-    ap.add_argument("--cnn-half", type=int, default=5)
-    ap.add_argument("--cnn-epochs", type=int, default=60)
-    ap.add_argument("--cnn-patience", type=int, default=10)
-    ap.add_argument("--cnn-width", type=int, default=16)
-    ap.add_argument("--cnn-dropout", type=float, default=0.3)
-    ap.add_argument("--cnn-lr", type=float, default=1e-3)
-    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--cnn-half", type=int, default=C.get("experiments.cnn.half"))
+    ap.add_argument("--cnn-epochs", type=int, default=C.get("experiments.cnn.epochs"))
+    ap.add_argument("--cnn-patience", type=int, default=C.get("experiments.cnn.patience"))
+    ap.add_argument("--cnn-width", type=int, default=C.get("experiments.cnn.width"))
+    ap.add_argument("--cnn-dropout", type=float, default=C.get("experiments.cnn.dropout"))
+    ap.add_argument("--cnn-lr", type=float, default=C.get("experiments.cnn.lr"))
+    ap.add_argument("--seed", type=int, default=C.get("experiments.seeds")[0])
     args = ap.parse_args()
 
     import torch
     torch.set_num_threads(os.cpu_count())
     run_dir = Path(args.out) / f"experiments_{time.strftime('%Y%m%d_%H%M%S')}"
     run_dir.mkdir(parents=True, exist_ok=True)
-    (run_dir / "config.json").write_text(json.dumps(vars(args), indent=2))
+    (run_dir / "config.json").write_text(json.dumps(vars(args), indent=2, default=str))
 
     flux = load_flux(args.flux)
     emb, table = load_archive(args.archive)

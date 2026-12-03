@@ -23,6 +23,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # repo root -> gpp package
+from gpp import config as C  # noqa: E402
 from gpp.chips import build_inputs, chip_grid, open_on_grid  # noqa: E402
 from gpp.config import S1_BANDS, S2_BANDS, SITES, TM_STATS  # noqa: E402
 from gpp.terramind import Embedder  # noqa: E402
@@ -31,11 +32,11 @@ from gpp.utils import log  # noqa: E402
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--src", default="data/embeddings/emb_archive_pairs", help="archive with raw/ downloads and dates")
+    ap.add_argument("--src", default=C.path("embeddings") / "emb_archive_pairs", help="archive with raw/ downloads and dates")
     ap.add_argument("--out", required=True)
     ap.add_argument("--modalities", nargs="+", default=["S2L2A"], choices=list(TM_STATS))
-    ap.add_argument("--model", default="terramind_v1_tiny")
-    ap.add_argument("--s1-days", type=int, default=3, help="same S1 window as the source archive")
+    ap.add_argument("--model", default=C.get("model.terramind"))
+    ap.add_argument("--s1-days", type=int, default=C.get("imagery.s1_days"), help="same S1 window as the source archive")
     args = ap.parse_args()
 
     src = Path(os.path.expanduser(args.src))

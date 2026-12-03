@@ -35,6 +35,7 @@ dependencies:
   - scikit-learn
   - xgboost
   - pandas
+  - pyyaml
   - matplotlib
   # notebooks
   - ipykernel

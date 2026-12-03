@@ -28,6 +28,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # repo root -> gpp package
+from gpp import config as C  # noqa: E402
 from gpp.chips import build_inputs, chip_grid, open_on_grid  # noqa: E402
 from gpp.config import S1_BANDS, S2_BANDS, SITES, TM_STATS  # noqa: E402
 from gpp.structure import target_grid  # noqa: E402
@@ -111,20 +112,20 @@ def augment(s2, s1, y, rng):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--archive", default="data/embeddings/emb_archive_pairs")
-    ap.add_argument("--chm", default="data/structure")
-    ap.add_argument("--out", default="data/embeddings/emb_archive_pairs_ft")
-    ap.add_argument("--model", default="terramind_v1_tiny")
+    ap.add_argument("--archive", default=C.path("embeddings") / "emb_archive_pairs")
+    ap.add_argument("--chm", default=C.path("structure"))
+    ap.add_argument("--out", default=C.path("embeddings") / "emb_archive_pairs_ft")
+    ap.add_argument("--model", default=C.get("model.terramind"))
     ap.add_argument("--exclude-site", default=None, help="leave this site out of fine-tuning (strict LOSO)")
-    ap.add_argument("--unfreeze", type=int, default=2, help="last transformer blocks to train")
-    ap.add_argument("--epochs", type=int, default=15)
-    ap.add_argument("--batch", type=int, default=4)
-    ap.add_argument("--lr-encoder", type=float, default=1e-4)
-    ap.add_argument("--lr-head", type=float, default=1e-3)
-    ap.add_argument("--val-frac", type=float, default=0.15)
-    ap.add_argument("--min-clear", type=float, default=0.85)
-    ap.add_argument("--s1-days", type=int, default=3)
-    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--unfreeze", type=int, default=C.get("finetune.unfreeze"), help="last transformer blocks to train")
+    ap.add_argument("--epochs", type=int, default=C.get("finetune.epochs"))
+    ap.add_argument("--batch", type=int, default=C.get("finetune.batch"))
+    ap.add_argument("--lr-encoder", type=float, default=C.get("finetune.lr_encoder"))
+    ap.add_argument("--lr-head", type=float, default=C.get("finetune.lr_head"))
+    ap.add_argument("--val-frac", type=float, default=C.get("finetune.val_frac"))
+    ap.add_argument("--min-clear", type=float, default=C.get("imagery.min_clear"))
+    ap.add_argument("--s1-days", type=int, default=C.get("imagery.s1_days"))
+    ap.add_argument("--seed", type=int, default=C.get("finetune.seed"))
     args = ap.parse_args()
 
     import torch
