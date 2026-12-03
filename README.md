@@ -1,26 +1,107 @@
-# EarthCODE Hackathon Project Template
+# TerraMind embeddings for daily forest GPP
 
-We are going to work with geospatial foundation models, carbon and other fun things. This readme is going to be updated along the way, pinky promise <3
+## One-line Description
 
-## Using this template
+Do frozen or fine-tuned TerraMind embeddings of Sentinel-1 and Sentinel-2 improve daily GPP prediction
+at forest sites that a model has not seen?
 
-1. Click on the <img height="35" alt="Use This Template" src="https://github.com/user-attachments/assets/ad4780eb-91f7-40f7-9ed8-8146972bad97" /> button in the top right of this page and choose "Create a New Repository".
-2. On the next page, choose `esa-earthcode-hackathon` in the "Owner" dropdown menu.
-3. Give the repository a name using the pattern `eh26_proj_[project-name]` (e.g., `eh26_proj_beautiful-ocean-data-cube`).
-4. Keep visibility as Public, and click "Create repository"
+## Collaborators
 
-## Folder Structure
+| Name | Role |
+|---|---|
+| Kripan K C | Data pipeline, S2–S1 pairing, experiments, reproducible workflow |
+| RM | Flux data, LiDAR forest structure (BA×H) |
+| ZK | TerraMind |
+| AB | |
+| Ritwika M. | |
 
-* `contributor_folders` (optional) Each contributor can make a folder here and 
-push their work here during the week. This will allow everyone to see each others work but prevent any merge conflicts. It is good if participants are new to collaborative coding.
-* `final_notebooks` When the team develops shared final notebooks, they 
-can be shared here. Make sure to communicate so that you limit merge conflicts.
-* `scripts` Shared scripts or functions can be added here.
-* `data` Shared dataset can be shared here. Note, do not put large datasets on GitHub. Speak to the organizers if you 
-need to share large datasets. Each team member can have a version of the dataset locally in the same folder to 
-preserve relative paths, but the dataset does not need to be added to git/GitHub (you can use `.gitignore`).
+## Planning
 
-You can start with a simple structure and as you progress you can refine it to contain more components. [Here](https://cookiecutter-data-science.drivendata.org/#directory-structure) is an example of a more elaborate structure for a data science project.
+* Initial idea: use geospatial foundation model embeddings to transfer GPP estimates from flux towers to unmonitored forest
+* Final presentation: add link
+
+## Background
+
+Eddy-covariance towers measure gross primary productivity (GPP) at single points. Upscaling to unmonitored
+forest needs predictors that transfer between sites. Weather explains the daily light and temperature response,
+but not differences in canopy state and structure. Earth-observation foundation models such as TerraMind
+(Jakubik et al., 2025) compress multispectral and radar imagery into embeddings that may carry this information.
+
+## Goals
+
+1. Test whether frozen TerraMind embeddings add skill over weather alone for daily GPP at an unseen site.
+2. Compare input modalities: Sentinel-2 only, Sentinel-1 only, and both.
+3. Test whether fine-tuning TerraMind on LiDAR forest structure (basal area × height) improves the embeddings for GPP.
+
+## Datasets
+
+| Dataset | Use | Source |
+|---|---|---|
+| ICOS eddy-covariance GPP and weather, SE-Htm, SE-Nor, SE-Ros, SE-Svb (2017–2019) | target and weather predictors | ICOS Carbon Portal |
+| Sentinel-2 L2A (12 bands + SCL) | TerraMind input | Copernicus Data Space Ecosystem, openEO |
+| Sentinel-1 GRD, σ⁰ VV/VH, Copernicus DEM 30 m | TerraMind input | Copernicus Data Space Ecosystem, openEO |
+| Airborne LiDAR basal area × height | fine-tuning target | team (RM) |
+| TerraMind v1-tiny | foundation model | IBM / ESA, via TerraTorch |
+
+Large data are not in git: flux data, structure rasters and embeddings live on the hub bucket (`~/bucket/gfm_carbon/`).
+
+## Workflow/Roadmap
+
+![Methodology](docs/methodology.png)
+
+Run the full pipeline with one command; steps, inputs and settings are in [WORKFLOW.md](WORKFLOW.md).
+
+```bash
+conda activate terramind-gpp
+bash run_pipeline.sh                       # all steps
+bash run_pipeline.sh experiments report    # modelling only
+```
+
+## Results/Findings
+
+Daily GPP, leave-one-site-out, XGBoost with weather ± embedding (640 m window), mean of 3 seeds.
+NRMSE = RMSE / mean observed GPP of the held-out site, pooled over all sites.
+
+| Input | NRMSE |
+|---|---|
+| No embedding (weather only) | 37 % |
+| Sentinel-2 embeddings | 37 % |
+| **Sentinel-1 embeddings** | **27 %** |
+| Sentinel-2 + Sentinel-1 embeddings | 31 % |
+| Sentinel-2 + Sentinel-1, fine-tuned on BA×H | 34 % |
+
+- Sentinel-1 embeddings give the lowest error and beat weather alone at every held-out site.
+- Sentinel-2 embeddings alone add no skill at an unseen site; combining them with Sentinel-1 is worse than Sentinel-1 alone.
+- Fine-tuning on forest structure made the embeddings more site-specific and did not improve GPP.
+
+Figures and per-site tables: `outputs/report/` after `bash run_pipeline.sh report`.
+
+## Lessons Learned
+
+- The daily target and a footprint-sized embedding window (640 m) mattered more than the model type.
+- With four sites, site identity in the embeddings is easily mistaken for transferable signal; leave-one-site-out
+  evaluation and fitting PCA on training sites only are essential.
+- Only cloud-free Sentinel-2 dates were used, also for the Sentinel-1-only arm; Sentinel-1 could provide far more dates.
+- Caveats: four sites, and SE-Ros and SE-Svb are about 10 km apart.
+
+## References
+
+- Jakubik, J. et al. (2025). TerraMind: Large-Scale Generative Multimodality for Earth Observation. ICCV 2025. arXiv:2504.11171.
+- Chen, T. and Guestrin, C. (2016). XGBoost: A Scalable Tree Boosting System. KDD 2016.
+- ICOS Carbon Portal: https://www.icos-cp.eu/
+- Copernicus Data Space Ecosystem: https://dataspace.copernicus.eu/
+
+## Repository structure
+
+| Path | Content |
+|---|---|
+| `run_pipeline.sh` | full workflow, one step per script |
+| `gpp/` | shared code: site list, chip grid, TerraMind loading, structure target |
+| `scripts/` | one script per pipeline step (see [WORKFLOW.md](WORKFLOW.md)) |
+| `data/pairs/` | S2–S1 pair dates |
+| `docs/` | methodology figure |
+| `contributor_folders/` | individual work |
+| `legacy/` | early prototype code, not used by the pipeline |
 
 ## Setup (EarthCODE JupyterHub)
 
@@ -43,42 +124,3 @@ python scripts/check_terramind_env.py --model
 ```
 
 Then reload JupyterLab and select the **TerraMind GPP** kernel.
-## Project Name
-
-## One-line Description
-
-## Collaborators
-
-| Name                | Role                |
-|---------------------|---------------------|
-| Participant 1       |  |
-| Participant 2       |  |
-| Participant 3       |  |
-
-
-
-## Planning
-
-* Initial idea: "short description"
-* Ideation Slide: Add link
-* Slack channel: eh26_proj-name
-* Final presentation: Add link
-
-## Background
-
-## Goals
-
-## Datasets
-
-## Workflow/Roadmap
-
-## Results/Findings
-
-## Lessons Learned
-
-## References
-
-
-## Workflow
-
-See [WORKFLOW.md](WORKFLOW.md) to run the full pipeline (`bash run_pipeline.sh`).

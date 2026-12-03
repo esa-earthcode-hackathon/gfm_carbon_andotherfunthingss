@@ -40,6 +40,16 @@ CDSE login in the browser.
 | 5 | `experiments` | `run_experiments.py` | `outputs/runs/<arm>/seed<n>/`: daily GPP, flux day paired with the nearest image within ± 5 days, XGBoost on weather ± 8 PCA components of the 640 m embedding window, leave-one-site-out |
 | 6 | `report` | `modality_report.py` | `outputs/report/`: NRMSE tables (`tables.md`) and figures |
 
+Shared code lives in the `gpp/` package and is imported by every script:
+
+| Module | Content |
+|---|---|
+| `gpp/config.py` | sites, bands, chip geometry, predictor lists |
+| `gpp/chips.py` | chip grid around a tower, reading openEO downloads onto it, S2/S1 input selection |
+| `gpp/terramind.py` | input standardisation, TerraMind encoder, frozen embedding |
+| `gpp/structure.py` | BA×H target on the 160 m token grid |
+| `gpp/utils.py` | logging, embedding window |
+
 `diagnose_finetune.py` is an optional check of why fine-tuning did not help (site-identity
 variance ratio of the embeddings, per-site bias, target alignment).
 

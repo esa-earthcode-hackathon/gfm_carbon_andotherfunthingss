@@ -29,6 +29,7 @@ import argparse
 import json
 import os
 import random
+import sys
 import time
 import warnings
 from pathlib import Path
@@ -36,26 +37,15 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-MET_HOURLY = ["SW_IN", "SW_IN_POT", "TA", "VPD", "hour_sin", "hour_cos", "doy_sin", "doy_cos"]
-MET_DAILY = ["SW_IN", "SW_IN_POT", "TA", "VPD", "doy_sin", "doy_cos"]
-MODIS = ["EVI", "NIRv", "NDWI_SWIR2", "LST_Day"]
-SITES = ["SE-Htm", "SE-Nor", "SE-Ros", "SE-Svb"]
-
-
-def log(msg):
-    print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # repo root -> gpp package
+from gpp.config import MET_DAILY, MET_HOURLY, MODIS, SITE_NAMES as SITES  # noqa: E402
+from gpp.utils import crop, log  # noqa: E402
 
 
 def set_seed(seed):
     import torch
     random.seed(seed); np.random.seed(seed); torch.manual_seed(seed)
     torch.use_deterministic_algorithms(True, warn_only=True)
-
-
-def crop(e, half):
-    """Centre window of 2*half x 2*half cells (tower between the 4 centre cells)."""
-    c = e.shape[-1] // 2
-    return e[..., c - half:c + half, c - half:c + half]
 
 
 # ============================================================================ data

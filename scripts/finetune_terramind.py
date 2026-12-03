@@ -22,38 +22,20 @@ import json
 import os
 import re
 import sys
-import time
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from embed_pairs import (S2_BANDS, SITES, build_inputs, chip_grid,  # noqa: E402
-                         grid_coords, open_on_grid)
-
-STATS = {"S2L2A": "untok_sen2l2a@224", "S1GRD": "untok_sen1grd@224"}
-
-
-def log(msg):
-    print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # repo root -> gpp package
+from gpp.chips import build_inputs, chip_grid, open_on_grid  # noqa: E402
+from gpp.config import S1_BANDS, S2_BANDS, SITES, TM_STATS  # noqa: E402
+from gpp.structure import target_grid  # noqa: E402
+from gpp.terramind import build_encoder, standardise, to_grid  # noqa: E402
+from gpp.utils import log  # noqa: E402
 
 
 # ============================================================================ data
-
-def target_grid(tif, g, ncell=14, cell_px=16):
-    """BA x height on the chip grid: (14, 14) mean per 160 m cell, NaN outside the raster."""
-    import rioxarray  # noqa: F401
-    import xarray as xr
-    from rasterio.enums import Resampling
-
-    src = rioxarray.open_rasterio(tif, masked=True).squeeze(drop=True)
-    xs, ys = grid_coords(g)
-    tmpl = xr.DataArray(np.zeros((len(ys), len(xs)), "float32"), dims=("y", "x"),
-                        coords={"y": ys, "x": xs}).rio.write_crs(f"EPSG:{g['epsg']}")
-    t = src.rio.reproject_match(tmpl, resampling=Resampling.average).values.astype("float32")
-    return t.reshape(ncell, cell_px, ncell, cell_px).mean(axis=(1, 3))     # NaN if any pixel missing
-
 
 def load_samples(archive, chm_dir, sites, min_clear, s1_days):
     """S2 (12,224,224), S1 dB (2,224,224) and target (14,14) for every embedded date."""
@@ -71,7 +53,7 @@ def load_samples(archive, chm_dir, sites, min_clear, s1_days):
                 continue
             raw = Path(archive) / site / "raw"
             s2_days, s2_arr = open_on_grid(raw / f"s2_{year}.nc", g, S2_BANDS + ["SCL"])
-            s1d, s1_arr = open_on_grid(raw / f"s1_{year}.nc", g, ["VV", "VH"])
+            s1d, s1_arr = open_on_grid(raw / f"s1_{year}.nc", g, S1_BANDS)
             rows, s2_ok, s1_ok = build_inputs(dates, s2_days, s2_arr, s1d, s1_arr, min_clear, s1_days)
             ok = [d for d, s in rows if s.startswith("ok")]
             S2 += s2_ok; S1 += s1_ok; Y += [y] * len(ok)
@@ -81,11 +63,6 @@ def load_samples(archive, chm_dir, sites, min_clear, s1_days):
 
 
 # ============================================================================ model
-
-def build_encoder(model_name):
-    from terratorch import BACKBONE_REGISTRY
-    return BACKBONE_REGISTRY.build(model_name, pretrained=True, modalities=list(STATS))
-
 
 def set_trainable(encoder, n_last):
     """Freeze everything, then unfreeze the last n_last transformer blocks and final norms."""
@@ -114,21 +91,10 @@ class Finetuner:
         self.head = nn.Sequential(nn.Conv2d(dim, 64, 1), nn.GELU(), nn.Conv2d(64, 1, 1))
 
     def tokens(self, s2, s1):
-        tok = self.encoder({"S2L2A": s2, "S1GRD": s1})[-1]                 # (b, 196, dim)
-        b, n, d = tok.shape
-        g = int(np.sqrt(n))
-        return tok.reshape(b, g, g, d).permute(0, 3, 1, 2)                  # (b, dim, 14, 14)
+        return to_grid(self.encoder({"S2L2A": s2, "S1GRD": s1})[-1])       # (b, dim, 14, 14)
 
     def __call__(self, s2, s1):
         return self.head(self.tokens(s2, s1)).squeeze(1)                    # (b, 14, 14)
-
-
-def standardise(x, key):
-    from terratorch.models.backbones.terramind.model.terramind_register import (
-        v1_pretraining_mean as M, v1_pretraining_std as S)
-    m = np.asarray(M[key], "float32")[None, :, None, None]
-    s = np.asarray(S[key], "float32")[None, :, None, None]
-    return ((x - m) / s).astype("float32")
 
 
 def augment(s2, s1, y, rng):
@@ -171,7 +137,7 @@ def main():
     # ---- data
     sites = [s for s in SITES if (archive / s).exists()]
     s2, s1, y, meta = load_samples(archive, os.path.expanduser(args.chm), sites, args.min_clear, args.s1_days)
-    s2n, s1n = standardise(s2, STATS["S2L2A"]), standardise(s1, STATS["S1GRD"])
+    s2n, s1n = standardise(s2, "S2L2A"), standardise(s1, "S1GRD")
     train_mask = (meta.site != args.exclude_site).values
     yt = np.log1p(np.clip(y, 0, None))                                      # skewed -> log
     y_mu, y_sd = np.nanmean(yt[train_mask]), np.nanstd(yt[train_mask])
@@ -183,7 +149,7 @@ def main():
     log(f"samples: {len(meta)} total | fit {len(fit)} | val {len(val)} | excluded site: {args.exclude_site}")
 
     # ---- model
-    encoder = build_encoder(args.model)
+    encoder = build_encoder(args.model, list(TM_STATS))
     set_trainable(encoder, args.unfreeze)
     with torch.no_grad():
         dim = encoder({"S2L2A": torch.from_numpy(s2n[:1]), "S1GRD": torch.from_numpy(s1n[:1])})[-1].shape[-1]
@@ -239,7 +205,7 @@ def main():
     encoder.load_state_dict(best_state[0]); ft.head.load_state_dict(best_state[1])
     v_mse, v_r2, P, T = evaluate(val)
     torch.save({"encoder": best_state[0], "head": best_state[1], "model": args.model,
-                "modalities": list(STATS), "y_log_mu": float(y_mu), "y_log_sd": float(y_sd),
+                "modalities": list(TM_STATS), "y_log_mu": float(y_mu), "y_log_sd": float(y_sd),
                 "args": vars(args)}, out / "encoder_finetuned.pt")
     log(f"best: val MSE {v_mse:.3f}, val R² {v_r2:.2f} (structure per 160 m cell) -> {out / 'encoder_finetuned.pt'}")
 

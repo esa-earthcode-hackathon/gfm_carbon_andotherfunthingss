@@ -31,6 +31,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -39,7 +40,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-SITES = ["SE-Htm", "SE-Nor", "SE-Ros", "SE-Svb"]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # repo root -> gpp package
+from gpp.config import SITE_NAMES as SITES  # noqa: E402
+
 POOLED = "All sites"
 ORDER = SITES + [POOLED]
 MODEL, BASE = "xgb_met_raw_c4", "xgb_met"
@@ -190,6 +193,8 @@ def main():
     arms = {L[0]: [(d, BASE) for d in args.s2s1]}   # baseline is identical in every run of the same seed
     arms.update({k: [(d, MODEL) for d in v] for k, v in runs.items()})
     A, E = compare(arms, args.setting)
+    global ORDER                                           # only the sites present in the runs
+    ORDER = [x for x in SITES if x in set(A.site)] + [POOLED]
     A.round(3).to_csv(out / "modality_per_site.csv", index=False)
     E.round(2).to_csv(out / "modality_daily_errors.csv", index=False)
     md += tables_md(A, L, "Modality, daily GPP, leave-one-site-out, XGB 640 m", [base_note])

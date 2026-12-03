@@ -20,8 +20,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from embed_pairs import S2_BANDS, SITES, chip_grid, open_on_grid  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # repo root -> gpp package
+from gpp.chips import chip_grid, open_on_grid  # noqa: E402
+from gpp.config import S2_BANDS, SCL_CLEAR, SITES  # noqa: E402
+from gpp.structure import target_grid  # noqa: E402
+from gpp.utils import crop  # noqa: E402
 
 
 def load(archive, half):
@@ -32,8 +35,7 @@ def load(archive, half):
             e = np.load(f)["emb"].astype("float32")
             if len(e) == 0:
                 continue
-            c = e.shape[-1] // 2
-            X.append(e[:, :, c - half:c + half, c - half:c + half].mean(axis=(2, 3)))
+            X.append(crop(e, half).mean(axis=(2, 3)))
             site += [s] * len(e)
     return np.concatenate(X), np.array(site)
 
@@ -84,14 +86,14 @@ def main():
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from finetune_terramind import target_grid
-    fig, axes = plt.subplots(2, 4, figsize=(14, 7))
-    for j, s in enumerate(SITES):
+    sites = [s for s in SITES if sorted((Path(os.path.expanduser(args.frozen)) / s / "raw").glob("s2_*.nc"))]
+    fig, axes = plt.subplots(2, len(sites), figsize=(3.5 * len(sites), 7), squeeze=False)
+    for j, s in enumerate(sites):
         g = chip_grid(*SITES[s])
         raw = Path(os.path.expanduser(args.frozen)) / s / "raw"
         nc = sorted(raw.glob("s2_*.nc"))[0]
         days, arr = open_on_grid(nc, g, S2_BANDS + ["SCL"])
-        clear = np.isin(arr[:, -1], [4, 5, 6, 7]).mean(axis=(1, 2))
+        clear = np.isin(arr[:, -1], SCL_CLEAR).mean(axis=(1, 2))
         k = int(clear.argmax())
         rgb = np.clip(np.nan_to_num(arr[k, [3, 2, 1]]).transpose(1, 2, 0) / 1500, 0, 1)
         y = target_grid(Path(os.path.expanduser(args.chm)) / f"{s}_BAxHeight.tif", g)

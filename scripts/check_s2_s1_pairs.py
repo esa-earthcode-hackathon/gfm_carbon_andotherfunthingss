@@ -5,17 +5,21 @@ S1: GRD IW acquisitions with VV+VH (CDSE STAC)
 Pair: an S2 date with at least one S1 acquisition within +-GAP days.
 Only catalogue searches, no image download.
 """
+import sys
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 from pystac_client import Client
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # repo root -> gpp package
+from gpp.config import SITES  # noqa: E402
 
 # ============================== SETTINGS ==============================
 START, END = "2017-01-01", "2019-06-27"   # study period
 MONTHS = [5, 6, 7]                        # May, June, July
 S2_MAX_CLOUD = 30                         # % scene cloud cover (whole tile, not the chip)
 GAPS = [1, 3, 6, 12]                      # max days between S2 and S1 acquisition
-SITES = {"SE-Htm": (56.09763, 13.41897), "SE-Nor": (60.08650, 17.47950),
-         "SE-Ros": (64.17250, 19.73800), "SE-Svb": (64.25611, 19.77450)}
 OUT_CSV = "s2_s1_pairs.csv"
 # =======================================================================
 
